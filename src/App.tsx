@@ -7,6 +7,7 @@ import { useDerivados } from './datos/derivados';
 import { todosLosAvisos } from './datos/avisos';
 import { Actualizaciones, buscarActualizacion } from './componentes/Actualizaciones';
 import { Buscador } from './componentes/Buscador';
+import { ProveedorNotas } from './componentes/Notas';
 import { Insignia, Loading } from './componentes/ui';
 
 // Cada pantalla se carga al entrar en ella: la app arranca antes
@@ -55,7 +56,9 @@ export default function App() {
   if (abierto) {
     return (
       <ProveedorDatos almacen={abierto.almacen} inicial={{ documento: abierto.documento, version: abierto.version }} key={abierto.almacen.nombre + abierto.version.mtime}>
-        <Marco onCerrar={() => { setAbierto(null); localStorage.removeItem(RUTA_GUARDADA); }} onAbrir={(a) => void abrir(async () => a, `Abriendo ${a.nombre}…`)} />
+        <ProveedorNotas>
+          <Marco onCerrar={() => { setAbierto(null); localStorage.removeItem(RUTA_GUARDADA); }} onAbrir={(a) => void abrir(async () => a, `Abriendo ${a.nombre}…`)} />
+        </ProveedorNotas>
       </ProveedorDatos>
     );
   }
@@ -95,7 +98,7 @@ function Bienvenida({ abrir, cargando, error }: { abrir: Abrir; cargando: string
           <span className="flex size-12 items-center justify-center rounded-xl bg-blue-600 text-white"><GraduationCap size={26} aria-hidden /></span>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-white">App FCT</h1>
-            <p className="seccion text-sm">Seguimiento de la formación en empresa · Florida Alzira</p>
+            <p className="seccion text-sm">Seguimiento de la formación en empresa en Florida Alzira</p>
           </div>
         </div>
         <div className="p-8">
@@ -128,7 +131,7 @@ function Bienvenida({ abrir, cargando, error }: { abrir: Abrir; cargando: string
             {cargando && <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 size={16} className="animate-spin" aria-hidden /> {cargando}</p>}
             {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           </div>
-          <p className="mt-6 border-t border-slate-200 pt-4 text-xs text-slate-500">v{VERSION} · © 2026 Ginés López Arribas</p>
+          <p className="mt-6 border-t border-slate-200 pt-4 text-xs text-slate-500">Versión {VERSION}. © 2026 Ginés López Arribas</p>
         </div>
       </div>
     </main>
@@ -212,7 +215,7 @@ function Marco({ onCerrar, onAbrir }: { onCerrar: () => void; onAbrir: (a: Almac
           <div className="seccion truncate" title={almacen.ruta ?? almacen.nombre}><IconoFichero size={13} className="mr-1 inline" aria-hidden />{almacen.nombre}</div>
           <EstadoGuardado />
           <Actualizaciones />
-          <div className="seccion">v{VERSION} · © Ginés López Arribas</div>
+          <div className="seccion">Versión {VERSION}. © Ginés López Arribas</div>
         </div>
       </nav>
       {buscar && <Buscador onClose={() => setBuscar(false)} />}

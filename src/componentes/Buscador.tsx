@@ -18,10 +18,10 @@ export function Buscador({ onClose }: { onClose: () => void }) {
   const indice = useMemo<(Resultado & { texto: string })[]>(() => [
     ...datos.alumnos.map((a) => {
       const p = progreso(a);
-      return { id: 'a' + a.id, tipo: 'alumno' as const, titulo: nombreCompleto(a), detalle: [a.curso, a.empresa || 'Sin empresa', a.tutor && `Tutor: ${a.tutor}`, `${p.hechos}/${p.total} pasos`].filter(Boolean).join(' · '),
+      return { id: 'a' + a.id, tipo: 'alumno' as const, titulo: nombreCompleto(a), detalle: [a.curso, a.empresa || 'Sin empresa', a.tutor && `Tutor: ${a.tutor}`, `${p.hechos} de ${p.total} pasos`].filter(Boolean).join(', '),
         ir: `#/alumnado/${encodeURIComponent(a.id)}`, texto: sinTildes([nombreCompleto(a), a.apellido1, a.nia, a.empresa, a.tutor, a.curso].join(' ')) };
     }),
-    ...datos.empresas.map((e) => ({ id: 'e' + e.id, tipo: 'empresa' as const, titulo: e.nombre, detalle: [e.estado || 'Sin estado', e.localidad, e.sector].filter(Boolean).join(' · '),
+    ...datos.empresas.map((e) => ({ id: 'e' + e.id, tipo: 'empresa' as const, titulo: e.nombre, detalle: [e.estado || 'Sin estado', e.localidad, e.sector].filter(Boolean).join(', '),
       ir: `#/empresas/${encodeURIComponent(e.id)}`, texto: sinTildes([e.nombre, e.localidad, e.sector, e.contacto, e.cif].join(' ')) })),
   ], [datos]);
 

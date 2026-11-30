@@ -10,6 +10,7 @@
 - SAO es solo de lectura salvo que Ginés diga lo contrario.
 - Repositorio PÚBLICO: nunca subir Excel reales ni datos del alumnado; `public/demo/FCT_demo.xlsx` (de `scripts/demo.py`) es inventado. Capturas solo con la demo.
 - Interfaz en español, tono profesional y neutro, sin exclamaciones ni emojis (también en el CHANGELOG). `PageHeader` en cada pantalla; `blue` es el acento y `slate` los neutros; el tema oscuro remapea variables en `.dark` (index.css).
+- Skills de diseño en `.claude/skills`: ui-ux-pro-max, impeccable (modo Operate: `critique`, `polish`, `audit`; leer `reference/craft-floor.md` antes de tocar la interfaz) y hallmark (solo con `/hallmark audit|redesign`). Su lanzador binario no se usa aquí.
 - Accesible (WCAG 2.1 AA): etiquetas en los campos, `Modal`/`PanelLateral` atrapan el foco. Comprobar con axe al tocar la interfaz.
 - Antes de terminar: `pnpm comprobar`, apuntar en CHANGELOG «Sin publicar», Conventional Commits. Publicar: Actions → Release → Run workflow (o publicar una release en GitHub, que lanza el mismo workflow; una etiqueta sola no lo lanza); la web se publica sola al fusionar en main (`pages.yml`). Nunca publicar ni fusionar sin el visto bueno de Ginés.
 - Responder a Ginés en español, ordenado, terminando con «Lo que te toca».

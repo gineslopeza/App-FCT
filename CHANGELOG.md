@@ -19,6 +19,11 @@
 - Reparto: avance de cada profesor (asignados frente a los que le tocan).
 - Pantalla de inicio renovada, con la explicación de los dos formatos.
 - Las pantallas se cargan al entrar en ellas y el motor de SQLite solo cuando se usa: la app arranca antes.
+- Panel: calendario de las próximas diez semanas con una fila por grupo, el último día para confirmar la FE y el día en que empieza; un resumen de una frase con lo que hay que hacer hoy; y «¿Quién eres?» para ver primero tu alumnado y tus empresas.
+- Ficha del alumno: la tramitación aparece primero, por fases, con el paso siguiente destacado.
+- Confirmaciones breves al guardar, con «Deshacer» al marcar pasos, al aplicar la propuesta de tutores y al dar de alta alumnado o empresas.
+- Empresas: los filtros son botones con su número, como en Alumnado, en lugar de tarjetas de cifras.
+- Textos más claros (sin separadores de puntos), cursor, selección y barras de desplazamiento con los colores de la app, y mejor contraste en los textos de ejemplo de los campos.
 
 
 ### Primera versión

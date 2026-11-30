@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Armchair, Building2, CalendarClock, Mail, MapPin, MessageSquarePlus, Phone, Plus, Search, Sparkles, Users } from 'lucide-react';
+import { Mail, MapPin, MessageSquarePlus, Phone, Plus, Search } from 'lucide-react';
 import { useApp, usePreferencias } from '../datos/estado';
+import { useNotificar } from '../componentes/Notas';
 import { fechaCorta, fechaNum, opEmpresa, useDerivados, type EmpresaVista } from '../datos/derivados';
 import { ESTADOS_EMPRESA, nombreLista } from '../datos/modelo';
 import { hoyISO } from '../datos/avisos';
-import { Barra, ChipEstado, Empty, Field, Kpi, Modal, PageHeader, PanelLateral, Seccion } from '../componentes/ui';
+import { Barra, ChipEstado, Empty, Field, Modal, PageHeader, PanelLateral, Seccion } from '../componentes/ui';
 import { ir } from '../App';
 
 type Filtro = 'todas' | 'hablar' | 'libres' | 'asignadas' | 'nuevas';
@@ -40,12 +41,14 @@ export default function Empresas({ abrir }: { abrir: string | null }) {
       <PageHeader title="Empresas" actions={<button className="btn btn-primary" onClick={() => setNueva('')}><Plus size={16} aria-hidden /> Nueva empresa</button>}>
         Cartera de empresas del centro: plazas de este curso, con cuáles hay que hablar y con quién han colaborado otros años.
       </PageHeader>
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-5">
-        <Kpi icono={Building2} valor={n.todas} texto="empresas" onClick={() => setFiltro('todas')} activo={filtro === 'todas'} />
-        <Kpi icono={CalendarClock} valor={n.hablar} texto="hay que hablar con ellas" tono={n.hablar ? 'aviso' : 'ok'} onClick={() => setFiltro('hablar')} activo={filtro === 'hablar'} />
-        <Kpi icono={Armchair} valor={n.libres} texto="con plazas libres" detalle={`${plazasLibres} plazas en total`} onClick={() => setFiltro('libres')} activo={filtro === 'libres'} />
-        <Kpi icono={Users} valor={n.asignadas} texto="con alumnado este curso" onClick={() => setFiltro('asignadas')} activo={filtro === 'asignadas'} />
-        <Kpi icono={Sparkles} valor={n.nuevas} texto="sin colaboraciones anteriores" onClick={() => setFiltro('nuevas')} activo={filtro === 'nuevas'} />
+      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filtro">
+        {([['todas', 'Todas'], ['hablar', 'Hay que hablar con ellas'], ['libres', 'Con plazas libres'], ['asignadas', 'Con alumnado este curso'], ['nuevas', 'Sin colaboraciones anteriores']] as [Filtro, string][]).map(([id, t]) => (
+          <button key={id} aria-pressed={filtro === id} onClick={() => setFiltro(id)}
+            className={`chip px-3 py-1 text-sm ${filtro === id ? 'border-blue-600 bg-blue-50 text-blue-800' : 'hover:border-slate-300'}`}>
+            {t} <span className={`tabular-nums ${id === 'hablar' && n.hablar ? 'font-bold text-amber-800' : 'text-slate-600'}`}>{n[id]}</span>
+          </button>
+        ))}
+        {plazasLibres > 0 && <span className="self-center text-sm text-slate-600">{plazasLibres} {plazasLibres === 1 ? 'plaza libre' : 'plazas libres'} en total</span>}
       </div>
 
       {sinFicha.length > 0 && (
@@ -76,7 +79,7 @@ export default function Empresas({ abrir }: { abrir: string | null }) {
                   <tr key={e.id} className="fila-click" onClick={() => ir('empresas', e.id)}>
                     <td>
                       <a href={`#/empresas/${encodeURIComponent(e.id)}`} className="font-semibold text-slate-900 hover:underline" onClick={(ev) => ev.stopPropagation()}>{e.nombre}</a>
-                      <div className="text-xs text-slate-600">{[e.localidad, e.sector].filter(Boolean).join(' · ')}</div>
+                      <div className="text-xs text-slate-600">{[e.localidad, e.sector].filter(Boolean).join(', ')}</div>
                       {e.hablar && <div className="mt-0.5 text-xs font-semibold text-amber-800">{e.hablar}</div>}
                     </td>
                     <td><ChipEstado estado={e.estado} /></td>
@@ -119,7 +122,7 @@ function FichaEmpresa({ e, onClose, historico }: { e: EmpresaVista; onClose: () 
   const historial = e.observaciones.split(/\n|\s\|\s/).map((s) => s.trim()).filter(Boolean).reverse();
 
   return (
-    <PanelLateral titulo={e.nombre} subtitulo={<span className="flex flex-wrap items-center gap-2"><ChipEstado estado={e.estado} />{[e.sector, e.localidad].filter(Boolean).join(' · ')}</span>} onClose={onClose}>
+    <PanelLateral titulo={e.nombre} subtitulo={<span className="flex flex-wrap items-center gap-2"><ChipEstado estado={e.estado} />{[e.sector, e.localidad].filter(Boolean).join(', ')}</span>} onClose={onClose}>
       {e.hablar && <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">Hay que hablar con ella: {e.hablar}</p>}
 
       <Seccion titulo="Seguimiento">
@@ -165,14 +168,14 @@ function FichaEmpresa({ e, onClose, historico }: { e: EmpresaVista; onClose: () 
       <Seccion titulo={`Alumnado este curso (${e.asignados}${e.plazas !== null ? ` de ${e.plazas} plazas` : ''})`}>
         {e.alumnos.length ? (
           <ul className="divide-y divide-slate-100 text-sm">
-            {e.alumnos.map((a) => <li key={a.id}><a className="flex justify-between gap-2 py-1.5 hover:underline" href={`#/alumnado/${encodeURIComponent(a.id)}`}><span>{nombreLista(a)}</span><span className="text-slate-500">{a.curso}{a.tutor && ` · ${a.tutor}`}</span></a></li>)}
+            {e.alumnos.map((a) => <li key={a.id}><a className="flex justify-between gap-2 py-1.5 hover:underline" href={`#/alumnado/${encodeURIComponent(a.id)}`}><span>{nombreLista(a)}</span><span className="text-slate-500">{a.curso}{a.tutor && `, ${a.tutor}`}</span></a></li>)}
           </ul>
         ) : <p className="muted">Nadie todavía.</p>}
       </Seccion>
 
       <Seccion titulo="Otros cursos">
         <p className="text-sm text-slate-700">{e.cursosColaborados ? <>Ha colaborado en: <strong>{e.cursosColaborados}</strong></> : 'No consta que haya colaborado antes.'}</p>
-        {historico.length > 0 && <ul className="mt-2 text-sm text-slate-700">{historico.map((h, i) => <li key={i}>{h.curso} · {h.grupo}: {h.alumnos} alumno{h.alumnos === 1 ? '' : 's'}</li>)}</ul>}
+        {historico.length > 0 && <ul className="mt-2 text-sm text-slate-700">{historico.map((h, i) => <li key={i}>{h.curso}, {h.grupo}: {h.alumnos} alumno{h.alumnos === 1 ? '' : 's'}</li>)}</ul>}
         {e.ciclos && <p className="mt-1 text-sm text-slate-700">Acepta: {e.ciclos}</p>}
       </Seccion>
 
@@ -191,6 +194,7 @@ function FichaEmpresa({ e, onClose, historico }: { e: EmpresaVista; onClose: () 
 }
 
 function NuevaEmpresa({ nombre, onClose }: { nombre: string; onClose: () => void }) {
+  const notificar = useNotificar();
   const { cambiar } = useApp();
   const [prefs] = usePreferencias();
   const [error, setError] = useState<string | null>(null);
@@ -208,6 +212,7 @@ function NuevaEmpresa({ nombre, onClose }: { nombre: string; onClose: () => void
         const p = String(f.get('plazas') ?? ''); if (p) datos.plazas = Number(p);
         if (prefs.yo) datos.responsable = prefs.yo;
         cambiar({ tipo: 'empresa_nueva', nombre: n, datos });
+        notificar(`Empresa añadida: ${n}`);
         onClose();
       }}>
         <Field label="Nombre" className="col-span-2"><input name="nombre" className="input" defaultValue={nombre} required /></Field>

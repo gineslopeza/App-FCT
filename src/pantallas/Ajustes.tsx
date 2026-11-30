@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Database, FileSpreadsheet, FolderOpen, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Database, FileSpreadsheet, FolderOpen, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useApp, usePreferencias, type Preferencias } from '../datos/estado';
 import { useDerivados } from '../datos/derivados';
 import { enEscritorio, guardarComo, type Almacen } from '../datos/almacen';
@@ -43,7 +43,7 @@ export default function Ajustes({ onCerrar, onAbrir }: { onCerrar: () => void; o
               {datos.formato === 'sqlite' ? <Database size={16} className="mt-0.5 shrink-0 text-blue-700" aria-hidden /> : <FileSpreadsheet size={16} className="mt-0.5 shrink-0 text-emerald-700" aria-hidden />}
               <span className="break-all"><strong>{almacen.nombre}</strong>{almacen.ruta && <span className="block text-xs text-slate-600">{almacen.ruta}</span>}</span>
             </p>
-            <p className="mt-1 text-xs text-slate-600">{datos.formato === 'sqlite' ? 'SQLite' : 'Excel'} · Curso {datos.cursoEscolar} · {datos.alumnos.length} alumnos · {datos.empresas.length} empresas · {datos.cursos.length} cursos</p>
+            <p className="mt-1 text-xs text-slate-600">{datos.formato === 'sqlite' ? 'Base de datos SQLite' : 'Excel'} del curso {datos.cursoEscolar}: {datos.alumnos.length} alumnos, {datos.empresas.length} empresas y {datos.cursos.length} cursos.</p>
             {datos.avisosLectura.length > 0 && <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-amber-800">{datos.avisosLectura.map((a) => <li key={a}>{a}</li>)}</ul>}
             <div className="mt-3 flex flex-wrap gap-2">
               <button className="btn" disabled={recargando} onClick={async () => { setRecargando(true); try { await recargar(); } finally { setRecargando(false); } }}>
@@ -81,7 +81,7 @@ export default function Ajustes({ onCerrar, onAbrir }: { onCerrar: () => void; o
             <li>Si otro profesor guarda a la vez, la app vuelve a leer el fichero y aplica tus cambios encima, sin perder los suyos.</li>
             <li>SAO no se toca desde la app: los pasos se marcan aquí a mano cuando estén hechos allí.</li>
           </ul>
-          <p className="mt-3 text-xs text-slate-500">App FCT · © Ginés López Arribas. Todos los derechos reservados.</p>
+          <p className="mt-3 text-xs text-slate-500">App FCT. © Ginés López Arribas. Todos los derechos reservados.</p>
         </div>
       </div>
     </>
@@ -130,7 +130,7 @@ function PasarASqlite({ onAbrir }: { onAbrir: (a: Almacen) => void }) {
       {datos.formato === 'excel' ? (
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button className="btn btn-primary" onClick={() => void crear()} disabled={fase === 'creando'}>
-            {fase === 'creando' ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <ArrowRight size={15} aria-hidden />} Crear base de datos SQLite con estos datos
+            {fase === 'creando' ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Database size={15} aria-hidden />} Crear base de datos SQLite con estos datos
           </button>
           <p className="max-w-xl text-xs text-slate-600">Se crea un fichero nuevo y se abre. El Excel no se toca: avisa a los demás profesores para que abran la base de datos y no sigan en el Excel, o tendréis dos copias distintas.</p>
         </div>

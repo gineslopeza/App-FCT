@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
-import { AlertTriangle, ArrowRight, Building2, CalendarClock, CalendarDays, CheckCircle2, FileSignature, GraduationCap, Info, UserCheck, Users } from 'lucide-react';
+import { AlertTriangle, Building2, CalendarClock, CalendarDays, CheckCircle2, ChevronDown, FileSignature, GraduationCap, Info, UserCheck, Users } from 'lucide-react';
 import { useApp, usePreferencias } from '../datos/estado';
 import { fechaCorta, useDerivados } from '../datos/derivados';
 import { FIRMAS, agruparAvisos, dias, hoyISO, progreso, sumarDias, textoGrupo, todosLosAvisos, type GrupoAvisos } from '../datos/avisos';
 import { ESTADOS_EMPRESA, FASES, PASOS, nombreCompleto, type Alumno } from '../datos/modelo';
-import { Barra, BarraApilada, ChipEstado, Empty, Kpi, PageHeader, Progreso } from '../componentes/ui';
+import { Barra, BarraApilada, ChipEstado, Empty, Field, PageHeader, Progreso } from '../componentes/ui';
+import { Calendario } from '../componentes/Calendario';
+import type { LucideIcon } from 'lucide-react';
 import { ir } from '../App';
 
 const COLOR_ESTADO: Record<string, string> = {
@@ -14,7 +16,7 @@ const COLOR_ESTADO: Record<string, string> = {
 export default function Panel() {
   const { datos } = useApp();
   const [prefs] = usePreferencias();
-  const { empresas } = useDerivados();
+  const { empresas, profesores } = useDerivados();
   const hoy = hoyISO();
   const avisos = useMemo(() => todosLosAvisos(datos, hoy), [datos, hoy]);
   const grupos = useMemo(() => agruparAvisos(avisos), [avisos]);
@@ -34,24 +36,37 @@ export default function Panel() {
   return (
     <>
       <PageHeader title={prefs.yo ? `Hola, ${capital(prefs.yo)}` : 'Panel'}>
-        Formación en empresa del curso {datos.cursoEscolar}: lo urgente, las próximas fechas y cómo va cada grupo.
+        {resumen(total, datos.cursos.length, urgentes, hablar.length)}
       </PageHeader>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Kpi icono={Users} valor={total} texto="alumnos en FE" detalle={`${datos.cursos.length} grupos`} onClick={() => ir('alumnado')} />
-        <Kpi icono={Building2} valor={`${conEmpresa}/${total}`} texto="con empresa" de={{ valor: conEmpresa, total }} tono={conEmpresa < total ? 'aviso' : 'ok'} onClick={() => ir('alumnado')} />
-        <Kpi icono={UserCheck} valor={`${conTutor}/${total}`} texto="con tutor de FE" de={{ valor: conTutor, total }} tono={conTutor < total ? 'aviso' : 'ok'} onClick={() => ir('reparto')} />
-        <Kpi icono={FileSignature} valor={`${confirmadas}/${total}`} texto="FE confirmadas por las 4 partes" de={{ valor: confirmadas, total }} tono={confirmadas === total && total ? 'ok' : undefined} />
-        <Kpi icono={AlertTriangle} valor={urgentes} texto="avisos urgentes" tono={urgentes ? 'peligro' : 'ok'} detalle={urgentes ? 'Plazo de 10 días' : 'Nada urgente'} />
-        <Kpi icono={CalendarClock} valor={hablar.length} texto="empresas con las que hablar" tono={hablar.length ? 'aviso' : 'ok'} onClick={() => ir('empresas', 'hablar')} />
-      </div>
+      {!prefs.yo && profesores.length > 0 && <QuienEres profesores={profesores} />}
+
+      <section className="card mb-6 overflow-hidden" aria-labelledby="t-curso">
+        <div className="grid divide-y divide-slate-200 lg:grid-cols-[1fr_20rem] lg:divide-x lg:divide-y-0">
+          <div className="p-5">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="t-curso" className="h2 flex items-center gap-2"><CalendarDays size={18} className="text-blue-700" aria-hidden /> Las próximas diez semanas</h2>
+              <span className="text-xs text-slate-600">Pulsa una marca para ver el grupo</span>
+            </div>
+            <div className="hidden md:block"><Calendario cursos={datos.cursos} alumnos={als} hoy={hoy} /></div>
+            <div className="md:hidden"><ProximasFechas alumnos={als} hoy={hoy} /></div>
+          </div>
+          <div className="space-y-4 bg-slate-50 p-5">
+            <h2 className="h2">Cómo va el curso</h2>
+            <Medidor icono={Building2} texto="Con empresa" valor={conEmpresa} total={total} href="#/alumnado" />
+            <Medidor icono={UserCheck} texto="Con tutor de FE" valor={conTutor} total={total} href="#/reparto" />
+            <Medidor icono={FileSignature} texto="FE confirmada por las 4 partes" valor={confirmadas} total={total} href="#/alumnado" />
+            <p className="border-t border-slate-200 pt-3 text-xs text-slate-600"><Users size={13} className="mr-1 inline" aria-hidden />{total} alumnos en {datos.cursos.length} grupos</p>
+          </div>
+        </div>
+      </section>
 
       <div className="grid items-start gap-6 xl:grid-cols-[1.5fr_1fr]">
         <div className="space-y-6">
         <section className="card p-5" aria-labelledby="t-avisos">
           <div className="mb-1 flex items-center justify-between gap-2">
-            <h2 id="t-avisos" className="h2 flex items-center gap-2"><AlertTriangle size={18} className="text-amber-700" aria-hidden /> Avisos de la tramitación</h2>
-            <span className="text-xs text-slate-500">{avisos.length} en total</span>
+            <h2 id="t-avisos" className="h2 flex items-center gap-2"><AlertTriangle size={18} className="text-amber-700" aria-hidden /> Qué hay que resolver</h2>
+            <span className="text-xs text-slate-600">{avisos.length} avisos</span>
           </div>
           <p className="muted mb-3">La FE tiene que estar confirmada por tutor, dirección, alumno y empresa 10 días naturales antes de empezar. Si no, SAO la bloquea.</p>
           {importantes.length ? (
@@ -68,11 +83,10 @@ export default function Panel() {
         </div>
 
         <div className="space-y-6">
-          <ProximasFechas alumnos={als} hoy={hoy} />
           <section className="card p-5" aria-labelledby="t-hablar">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 id="t-hablar" className="h2 flex items-center gap-2"><Building2 size={18} className="text-blue-700" aria-hidden /> Hay que hablar con…</h2>
-              <a className="text-sm font-semibold text-blue-700 hover:underline" href="#/empresas/hablar">Ver todas <ArrowRight size={14} className="inline" aria-hidden /></a>
+              <a className="text-sm font-semibold text-blue-700 hover:underline" href="#/empresas/hablar">Ver todas</a>
             </div>
             {hablar.length ? (
               <ul className="divide-y divide-slate-100">
@@ -81,7 +95,7 @@ export default function Panel() {
                     <a href={`#/empresas/${encodeURIComponent(e.id)}`} className="flex items-center justify-between gap-3 rounded-md px-1 py-2 hover:bg-slate-50">
                       <span className="min-w-0">
                         <span className="block truncate font-semibold text-slate-900">{e.nombre}</span>
-                        <span className="block truncate text-xs text-slate-600">{e.hablar}{e.responsable && ` · ${e.responsable}`}</span>
+                        <span className="block truncate text-xs text-slate-600">{e.hablar}{e.responsable && `. Responsable: ${e.responsable}`}</span>
                       </span>
                       <ChipEstado estado={e.estado} />
                     </a>
@@ -90,7 +104,7 @@ export default function Panel() {
               </ul>
             ) : <Empty>No hay empresas pendientes.</Empty>}
             <div className="mt-4 border-t border-slate-100 pt-4">
-              <h3 className="mb-2 text-xs font-bold tracking-wide text-slate-500 uppercase">Cartera de empresas</h3>
+              <h3 className="mb-2 text-sm font-semibold text-slate-700">Cartera de empresas por estado</h3>
               <BarraApilada etiqueta="Empresas por estado" partes={[...ESTADOS_EMPRESA, ''].map((s) => ({
                 texto: s || 'Sin estado', valor: empresas.filter((e) => e.estado === s).length, color: COLOR_ESTADO[s], onClick: () => ir('empresas'),
               })).filter((p) => p.valor || p.texto !== 'Sin estado')} />
@@ -169,7 +183,7 @@ function FilaGrupo({ g, hoy }: { g: GrupoAvisos; hoy: string }) {
   return (
     <li>
       <details className={`group rounded-lg border text-sm ${c}`}>
-        <summary className="flex cursor-pointer list-none items-start gap-2.5 px-3 py-2">{cabecera}<span className="shrink-0 text-xs font-semibold text-slate-600 group-open:hidden">Ver</span><span className="hidden shrink-0 text-xs font-semibold text-slate-600 group-open:inline">Ocultar</span></summary>
+        <summary className="flex cursor-pointer list-none items-start gap-2.5 px-3 py-2">{cabecera}<span className="mt-0.5 flex shrink-0 items-center gap-1 text-xs font-semibold text-blue-700"><span className="group-open:hidden">Ver nombres</span><span className="hidden group-open:inline">Ocultar</span><ChevronDown size={14} className="transition-transform duration-200 group-open:rotate-180" aria-hidden /></span></summary>
         <ul className="flex flex-wrap gap-1.5 px-3 pb-3 pl-9">
           {g.avisos.map((x) => x.alumno && (
             <li key={x.alumno.id}><a className="chip bg-white hover:border-slate-400 hover:underline" href={`#/alumnado/${encodeURIComponent(x.alumno.id)}`}>{nombreCompleto(x.alumno)}</a></li>
@@ -197,8 +211,7 @@ function ProximasFechas({ alumnos, hoy }: { alumnos: Alumno[]; hoy: string }) {
     return [...m.values()].sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.tipo === 'limite' ? -1 : 1)).slice(0, 7);
   }, [alumnos, hoy, hasta]);
   return (
-    <section className="card p-5" aria-labelledby="t-fechas">
-      <h2 id="t-fechas" className="h2 mb-3 flex items-center gap-2"><CalendarDays size={18} className="text-blue-700" aria-hidden /> Próximas fechas</h2>
+    <>
       {eventos.length ? (
         <ol className="space-y-2">
           {eventos.map((e) => {
@@ -208,12 +221,12 @@ function ProximasFechas({ alumnos, hoy }: { alumnos: Alumno[]; hoy: string }) {
               <li key={`${e.fecha}${e.tipo}${e.curso}`}>
                 <a href={`#/alumnado/curso:${e.curso}`} className="flex items-center gap-3 rounded-md px-1 py-0.5 hover:bg-slate-50">
                   <span className={`flex w-12 shrink-0 flex-col items-center rounded-lg border py-1 leading-tight ${e.tipo === 'limite' ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-slate-200 bg-white text-slate-800'}`}>
-                    <span className="text-[11px] font-semibold uppercase">{fecha.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '')}</span>
+                    <span className="text-xs font-semibold">{fecha.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '')}</span>
                     <span className="text-lg font-bold tabular-nums">{fecha.getDate()}</span>
                   </span>
                   <span className="min-w-0 flex-1 text-sm">
                     <span className="block font-semibold text-slate-900">{e.tipo === 'limite' ? 'Límite para confirmar la FE' : 'Empieza la FE'}</span>
-                    <span className="block text-xs text-slate-600">{e.curso} · {e.n} {e.n === 1 ? 'alumno' : 'alumnos'}{e.tipo === 'limite' ? ' sin confirmar' : ''}</span>
+                    <span className="block text-xs text-slate-600">{e.curso}, {e.n} {e.n === 1 ? 'alumno' : 'alumnos'}{e.tipo === 'limite' ? ' sin confirmar' : ''}</span>
                   </span>
                   <span className={`shrink-0 text-xs font-semibold tabular-nums ${e.tipo === 'limite' && d <= 7 ? 'text-red-700' : 'text-slate-600'}`}>{d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : `En ${d} días`}</span>
                 </a>
@@ -222,7 +235,7 @@ function ProximasFechas({ alumnos, hoy }: { alumnos: Alumno[]; hoy: string }) {
           })}
         </ol>
       ) : <Empty>No hay fechas en las próximas diez semanas. Añade las fechas de inicio en la ficha de cada alumno.</Empty>}
-    </section>
+    </>
   );
 }
 
@@ -255,6 +268,43 @@ function Embudo({ alumnos }: { alumnos: Alumno[] }) {
         ))}
       </ol>
     </section>
+  );
+}
+
+/** Una frase con lo esencial, en vez de seis cifras sueltas. */
+function resumen(total: number, grupos: number, urgentes: number, hablar: number) {
+  const partes = [urgentes && `${urgentes} ${urgentes === 1 ? 'aviso urgente' : 'avisos urgentes'}`, hablar && `${hablar} ${hablar === 1 ? 'empresa' : 'empresas'} con las que hablar`].filter(Boolean);
+  return `${total} alumnos en ${grupos} grupos. ${partes.length ? `Hoy hay ${partes.join(' y ')}.` : 'Hoy no hay nada urgente.'}`;
+}
+
+function Medidor({ icono: I, texto, valor, total, href }: { icono: LucideIcon; texto: string; valor: number; total: number; href: string }) {
+  const p = total ? Math.round((valor / total) * 100) : 0;
+  return (
+    <a href={href} className="group block rounded-md">
+      <div className="mb-1 flex items-center justify-between gap-2 text-sm">
+        <span className="flex items-center gap-1.5 text-slate-700 group-hover:underline"><I size={15} className="text-slate-500" aria-hidden /> {texto}</span>
+        <span className="font-bold tabular-nums">{valor}<span className="font-normal text-slate-500">/{total}</span></span>
+      </div>
+      <Barra valor={valor} total={total} etiqueta={texto} tono={p === 100 ? 'ok' : undefined} alto="h-2" />
+    </a>
+  );
+}
+
+/** Primera vez en este equipo: elegir quién eres para ver primero lo tuyo. */
+function QuienEres({ profesores }: { profesores: string[] }) {
+  const [, setPrefs] = usePreferencias();
+  return (
+    <div className="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
+      <div className="min-w-60 flex-1">
+        <p className="font-semibold text-blue-900">¿Quién eres?</p>
+        <p className="text-sm text-blue-900">Así verás primero tu alumnado y tus empresas, y tus contactos irán firmados. Se guarda solo en este equipo.</p>
+      </div>
+      <Field label="Profesor/a" className="w-56">
+        <select className="input" defaultValue="" onChange={(e) => e.target.value && setPrefs({ yo: e.target.value })}>
+          <option value="">Elige tu nombre</option>{profesores.map((p) => <option key={p}>{p}</option>)}
+        </select>
+      </Field>
+    </div>
   );
 }
 

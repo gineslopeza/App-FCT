@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Info, Wand2 } from 'lucide-react';
 import { useApp } from '../datos/estado';
+import { useNotificar } from '../componentes/Notas';
 import { opAlumno } from '../datos/derivados';
 import { calcularReparto, proponerTutores, type GrupoReparto, type ProfesorCurso } from '../datos/reparto';
 import { nombreLista } from '../datos/modelo';
@@ -143,9 +144,12 @@ function Propuesta({ g, onClose }: { g: GrupoReparto; onClose: () => void }) {
   const { datos, cambiar } = useApp();
   const propuesta = useMemo(() => proponerTutores(g, datos.alumnos), [g, datos.alumnos]);
   const [elegidos, setElegidos] = useState<Record<string, string>>(() => Object.fromEntries(propuesta.map((x) => [x.alumno.id, x.tutor])));
+  const notificar = useNotificar();
   const aplicar = () => {
-    cambiar(propuesta.filter((x) => elegidos[x.alumno.id]).map((x) => opAlumno(x.alumno, 'tutor', elegidos[x.alumno.id])));
+    const elegidas = propuesta.filter((x) => elegidos[x.alumno.id]);
+    cambiar(elegidas.map((x) => opAlumno(x.alumno, 'tutor', elegidos[x.alumno.id])));
     onClose();
+    notificar(`Tutor asignado a ${elegidas.length} ${elegidas.length === 1 ? 'alumno' : 'alumnos'} de ${g.curso}`, () => cambiar(elegidas.map((x) => opAlumno(x.alumno, 'tutor', null))));
   };
   return (
     <Modal title={`Proponer tutores en ${g.curso}`} onClose={onClose} wide>

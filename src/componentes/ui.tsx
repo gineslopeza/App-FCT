@@ -117,28 +117,6 @@ export function PanelLateral({ titulo, subtitulo, onClose, children, acciones }:
 }
 
 type Tono = 'aviso' | 'ok' | 'peligro';
-const COLOR_TONO: Record<Tono, string> = { peligro: 'text-red-700', aviso: 'text-amber-700', ok: 'text-emerald-700' };
-const FONDO_TONO: Record<Tono | 'neutro', string> = { peligro: 'bg-red-50 text-red-700', aviso: 'bg-amber-50 text-amber-700', ok: 'bg-emerald-50 text-emerald-700', neutro: 'bg-blue-50 text-blue-700' };
-
-/** Cifra clave: valor grande, qué es, y opcionalmente un icono, una barra de proporción y un detalle. */
-export function Kpi({ valor, texto, tono, onClick, activo, icono: I, de, detalle }: {
-  valor: ReactNode; texto: ReactNode; tono?: Tono; onClick?: () => void; activo?: boolean;
-  icono?: LucideIcon; de?: { valor: number; total: number }; detalle?: ReactNode;
-}) {
-  const C = onClick ? 'button' : 'div';
-  return (
-    <C onClick={onClick} aria-pressed={onClick && activo !== undefined ? !!activo : undefined}
-      className={`kpi text-left ${onClick ? 'kpi-click' : ''} ${activo ? 'border-blue-600 ring-2 ring-blue-100' : ''}`}>
-      <span className="flex items-start justify-between gap-2">
-        <span className={`kpi-valor ${tono ? COLOR_TONO[tono] : ''}`}>{valor}</span>
-        {I && <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${FONDO_TONO[tono ?? 'neutro']}`}><I size={18} aria-hidden /></span>}
-      </span>
-      <span className="kpi-texto">{texto}</span>
-      {de && <Barra valor={de.valor} total={de.total} tono={tono} etiqueta={typeof texto === 'string' ? texto : 'Proporción'} className="mt-1" />}
-      {detalle && <span className="text-xs text-slate-500">{detalle}</span>}
-    </C>
-  );
-}
 
 /** Barra de proporción con el porcentaje accesible. */
 export function Barra({ valor, total, tono, etiqueta, className = '', alto = 'h-1.5' }: { valor: number; total: number; tono?: Tono; etiqueta: string; className?: string; alto?: string }) {
@@ -191,7 +169,7 @@ export function ChipEstado({ estado }: { estado: string }) {
 export function Seccion({ titulo, children, accion }: { titulo: string; children: ReactNode; accion?: ReactNode }) {
   return (
     <section className="mb-5">
-      <div className="mb-2 flex items-center justify-between gap-2"><h3 className="text-xs font-bold tracking-wide text-slate-500 uppercase">{titulo}</h3>{accion}</div>
+      <div className="mb-2 flex items-center justify-between gap-2"><h3 className="text-sm font-bold text-slate-800">{titulo}</h3>{accion}</div>
       {children}
     </section>
   );

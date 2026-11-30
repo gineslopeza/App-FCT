@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -13,4 +14,5 @@ export default defineConfig({
   clearScreen: false,
   server: { port: 5174, strictPort: true },
   build: { target: 'es2022', chunkSizeWarningLimit: 900 },
+  test: { include: ['tests/**/*.test.ts'] },
 });
