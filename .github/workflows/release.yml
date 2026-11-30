@@ -35,7 +35,7 @@ jobs:
     outputs:
       tag: ${{ steps.t.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: main
           fetch-depth: 0
@@ -45,25 +45,48 @@ jobs:
           TAG_RELEASE: ${{ github.event.release.tag_name }}
           VERSION: ${{ inputs.version }}
         run: |
-          if [ "$EVENTO" = "release" ]; then
-            echo "tag=$TAG_RELEASE" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          # Run workflow: si la etiqueta ya existe (con o sin «v»), se compila esa
-          for t in "$VERSION" "v$VERSION"; do
-            if git rev-parse -q --verify "refs/tags/$t" >/dev/null; then echo "tag=$t" >> "$GITHUB_OUTPUT"; exit 0; fi
-          done
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          node scripts/release.mjs "$VERSION"
-          git push origin HEAD:main --follow-tags
-          echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+          TAG=""
+          if [ "$EVENTO" = "release" ]; then
+            TAG="$TAG_RELEASE"
+          else
+            # Run workflow: si la etiqueta ya existe (con o sin «v»), se compila esa
+            for t in "$VERSION" "v$VERSION"; do
+              if git rev-parse -q --verify "refs/tags/$t" >/dev/null; then TAG="$t"; break; fi
+            done
+          fi
+          if [ -z "$TAG" ]; then
+            # Versión nueva: se prepara en main y se crea la etiqueta vX.Y.Z
+            node scripts/release.mjs "$VERSION"
+            git push origin HEAD:main --follow-tags
+            echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          V=$(git show "$TAG:package.json" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).version))")
+          [ "${TAG#v}" = "$V" ] && exit 0
+          # La release se creó a mano sobre main sin preparar la versión: se prepara ahora
+          # (package.json, Cargo.toml, CHANGELOG) y la etiqueta pasa al commit de la versión.
+          if ! echo "${TAG#v}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::La etiqueta $TAG no es una versión (X.Y.Z o vX.Y.Z)."; exit 1
+          fi
+          if ! git merge-base --is-ancestor "$TAG" HEAD; then
+            echo "::error::La etiqueta $TAG ($V en package.json) no está en main. Crea la release sobre main o usa Run workflow."; exit 1
+          fi
+          git tag -d "$TAG" >/dev/null
+          node scripts/release.mjs "${TAG#v}"
+          [ "$TAG" = "v${TAG#v}" ] || git tag -d "v${TAG#v}" >/dev/null
+          git tag -f "$TAG" HEAD
+          git push origin HEAD:main
+          git push -f origin "refs/tags/$TAG"
       - name: La versión de la app coincide con la etiqueta
         env:
           TAG: ${{ steps.t.outputs.tag }}
         run: |
+          git fetch -q -f origin "refs/tags/$TAG:refs/tags/$TAG"
           git checkout -q "$TAG"
           V=$(node -p "require('./package.json').version")
-          if [ "${TAG#v}" != "$V" ]; then echo "::error::La etiqueta $TAG no coincide con la versión de package.json ($V). Prepara la versión con Run workflow o con pnpm release."; exit 1; fi
+          if [ "${TAG#v}" != "$V" ]; then echo "::error::La etiqueta $TAG no coincide con la versión de package.json ($V)."; exit 1; fi
 
   escritorio:
     needs: etiqueta
@@ -71,14 +94,15 @@ jobs:
     env:
       TAG: ${{ needs.etiqueta.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.etiqueta.outputs.tag }}
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
-          cache: pnpm
+          package-manager-cache: false  # si no, busca pnpm antes de activarlo
+      # pnpm sale de «packageManager» (package.json) con corepack
+      - run: corepack enable
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
         with:
