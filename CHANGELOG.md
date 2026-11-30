@@ -2,6 +2,8 @@
 
 ## [Sin publicar]
 
+## [0.2.0] - 2026-11-30
+
 ### Más fácil de usar
 
 - «Mi día»: cada tutor ve solo lo suyo (su alumnado con el paso que le toca, sus plazos y las empresas que lleva). Es la pantalla de entrada cuando ha dicho quién es.
