@@ -24,11 +24,16 @@ export type Empresa = {
   contacto: string; cargo: string; telefono: string; email: string; ciclos: string; cursosColaborados: string;
   plazas: number | null; estado: string; observaciones: string;
   ultimoContacto: string | null; responsable: string; proximaAccion: string; fechaProxima: string | null;
+  /** Convenio con el centro: «Sí», «En trámite», «No» o vacío (no consta). */
+  convenio: string; fechaConvenio: string | null;
   cols: Record<string, string>;
 };
 export type FilaReparto = { fila: number; curso: string; profesor: string; codigo: string; horas: number; peso: number; ajuste: number; cols: Record<string, string> };
 export type Curso = { codigo: string; hoja: string; previstos: number | null; fila: number | null };
+/** Alumnado que tuvo una empresa en un curso pasado: contado en las hojas de otros años o apuntado en «HISTÓRICO EMPRESAS» (importado o a mano). */
 export type Historico = { curso: string; grupo: string; empresa: string; alumnos: number };
+export const HOJA_HISTORICO = 'HISTÓRICO EMPRESAS';
+const CAB_HISTORICO = ['CURSO', 'CICLO', 'EMPRESA', 'ALUMNOS'];
 /** Una línea del historial de cambios: quién cambió qué y cuándo (hoja «HISTORIAL» o tabla `cambios`). */
 export type Registro = { fecha: string; quien: string; tipo: 'alumno' | 'empresa'; clave: string; nombre: string; texto: string };
 export const HOJA_HISTORIAL = 'HISTORIAL';
@@ -90,8 +95,21 @@ const CAB_EMPRESA: Record<string, string> = {
   'PERSONA CONTACTO': 'contacto', 'CARGO': 'cargo', 'TELEFONO': 'telefono', 'EMAIL': 'email', 'CICLOS QUE ACEPTA': 'ciclos',
   'CURSOS QUE HA COLABORADO': 'cursosColaborados', 'ESTADO': 'estado', 'OBSERVACIONES': 'observaciones',
   'ULTIMO CONTACTO': 'ultimoContacto', 'RESPONSABLE': 'responsable', 'PROXIMA ACCION': 'proximaAccion', 'FECHA PROXIMA ACCION': 'fechaProxima',
+  'CONVENIO': 'convenio', 'FECHA CONVENIO': 'fechaConvenio',
 };
 export const ESTADOS_EMPRESA = ['Contactar', 'Pendiente respuesta', 'Disponible', 'Asignada', 'No disponible'] as const;
+export const ESTADOS_CONVENIO = ['Sí', 'En trámite', 'No'] as const;
+/** Columnas de EMPRESAS que la app añade al final de la tabla la primera vez que se usan. */
+const COLUMNAS_NUEVAS_EMPRESA: Record<string, string> = { convenio: 'CONVENIO', fechaConvenio: 'FECHA CONVENIO' };
+/** «Sí», «En trámite», «No» o '' a partir de lo que haya escrito (sí, x, firmado, en trámite…). */
+export function normConvenio(v: unknown): string {
+  const k = norm(v);
+  if (!k) return '';
+  if (/TRAMITE|PENDIENTE|ENVIADO|SOLICITADO/.test(k)) return 'En trámite';
+  if (/^(SI|S|X|1|TRUE|VERDADERO|FIRMADO|VIGENTE|EN VIGOR|OK)\b/.test(k)) return 'Sí';
+  if (/^(NO|0|FALSE|FALSO|CADUCADO|SIN)\b/.test(k)) return 'No';
+  return String(v).trim();
+}
 
 // ------------------------------------------------------------------ utilidades
 
@@ -190,7 +208,8 @@ export function leerDatos(libro: Libro): Datos {
           direccion: txt(get('direccion')), contacto: txt(get('contacto')), cargo: txt(get('cargo')), telefono: txt(get('telefono')),
           email: txt(get('email')), ciclos: txt(get('ciclos')), cursosColaborados: txt(get('cursosColaborados')), plazas: num(get('plazas')),
           estado: txt(get('estado')), observaciones: txt(get('observaciones')), ultimoContacto: aFecha(get('ultimoContacto')),
-          responsable: txt(get('responsable')), proximaAccion: txt(get('proximaAccion')), fechaProxima: aFecha(get('fechaProxima')), cols: cab.cols,
+          responsable: txt(get('responsable')), proximaAccion: txt(get('proximaAccion')), fechaProxima: aFecha(get('fechaProxima')),
+          convenio: normConvenio(get('convenio')), fechaConvenio: aFecha(get('fechaConvenio')), cols: cab.cols,
         });
       }
     } else avisos.push('La hoja EMPRESAS no tiene la fila de cabeceras esperada.');
@@ -225,6 +244,13 @@ export function leerDatos(libro: Libro): Datos {
     const m = CURSO_RE.exec(h.nombre);
     if (m && m[2] === actual && !cursos.some((c) => c.codigo === m[1])) cursos.push({ codigo: m[1], hoja: h.nombre, previstos: null, fila: null });
   }
+  // Histórico apuntado a mano o importado (hoja «HISTÓRICO EMPRESAS»)
+  const hx = libro.hojas.find((h) => norm(h.nombre) === norm(HOJA_HISTORICO));
+  if (hx) for (let f = 2; f <= hx.maxFila; f++) {
+    const empresa = txt(valor(hx, 'C' + f));
+    if (!empresa) continue;
+    historico.push({ curso: txt(valor(hx, 'A' + f)), grupo: txt(valor(hx, 'B' + f)), empresa, alumnos: num(valor(hx, 'D' + f)) ?? 0 });
+  }
   // Historial de cambios (hoja «HISTORIAL», la crea la app la primera vez que guarda)
   const cambios: Registro[] = [];
   const hh = libro.hojas.find((h) => norm(h.nombre) === HOJA_HISTORIAL);
@@ -241,12 +267,14 @@ export function leerDatos(libro: Libro): Datos {
 export type Operacion =
   | { tipo: 'alumno'; id: string; hoja: string; fila: number; clave: string; campo: string; valor: Valor }
   | { tipo: 'empresa'; id: string; fila: number; campo: string; valor: Valor }
-  | { tipo: 'empresa_nueva'; nombre: string; datos: Partial<Record<string, Valor>> }
+  | { tipo: 'empresa_nueva'; nombre: string; datos: Partial<Record<string, Valor>>; /** Lo que se apunta en el historial (por defecto, «Alta en la cartera de empresas»). */ nota?: string }
   | { tipo: 'alumno_nuevo'; hoja: string; datos: { nombre: string; apellido1?: string; apellido2?: string; nia?: string } }
   | { tipo: 'reparto'; curso: string; profesor: string; campo: 'horas' | 'peso' | 'ajuste'; valor: Valor }
-  | { tipo: 'registro'; r: Registro };
+  | { tipo: 'registro'; r: Registro }
+  /** Una línea del histórico: cuántos alumnos de un ciclo tuvo una empresa en un curso pasado. */
+  | { tipo: 'historico'; curso: string; grupo: string; empresa: string; alumnos: number };
 
-const CAMPOS_FECHA = new Set(['fechaInicio', 'fechaFin', 'fechaNacimiento', 'ultimoContacto', 'fechaProxima']);
+const CAMPOS_FECHA = new Set(['fechaInicio', 'fechaFin', 'fechaNacimiento', 'ultimoContacto', 'fechaProxima', 'fechaConvenio']);
 export const claveAlumno = (a: Pick<Alumno, 'nia' | 'nombre' | 'apellido1'>) => (a.nia || `${a.nombre} ${a.apellido1}`).toLowerCase();
 
 /**
@@ -260,7 +288,34 @@ export function aCambios(datos: Datos, libro: Libro, ops: Operacion[]): { cambio
   const siguienteFilaAlumno: Record<string, number> = {};
   const claves = new Set(datos.alumnos.map((a) => a.hoja + '#' + claveAlumno(a)));
   let filaHistorial = hoja(libro, HOJA_HISTORIAL)?.maxFila ?? 0;
+  let filaHistorico = libro.hojas.find((h) => norm(h.nombre) === norm(HOJA_HISTORICO))?.maxFila ?? 0;
+  const nombreHistorico = libro.hojas.find((h) => norm(h.nombre) === norm(HOJA_HISTORICO))?.nombre ?? HOJA_HISTORICO;
+  // Columnas de EMPRESAS: si falta una de las nuevas (CONVENIO…), se añade al final de la tabla al usarla
+  const colsEmp = { ...datos.colsEmpresas };
+  const colEmpresa = (campo: string): string | undefined => {
+    if (colsEmp[campo] || !COLUMNAS_NUEVAS_EMPRESA[campo] || !datos.hojaEmpresas) return colsEmp[campo];
+    const he = hoja(libro, datos.hojaEmpresas);
+    if (!he) return undefined;
+    let ultima = 0;
+    for (const ref of he.celdas.keys()) { const m = /^([A-Z]+)(\d+)$/.exec(ref)!; if (+m[2] === datos.filaCabEmpresas && he.celdas.get(ref)!.v !== null && he.celdas.get(ref)!.v !== '') ultima = Math.max(ultima, colNum(m[1])); }
+    const t = formulasDeTabla(libro, datos.hojaEmpresas);
+    if (t) ultima = Math.max(ultima, colNum(/:([A-Z]+)/.exec(t.ref)![1]));
+    for (const c of Object.values(colsEmp)) ultima = Math.max(ultima, colNum(c));
+    const col = colLetra(ultima + 1);
+    cambios.push({ hoja: datos.hojaEmpresas, celda: col + datos.filaCabEmpresas, valor: COLUMNAS_NUEVAS_EMPRESA[campo], columnaDeTabla: true });
+    colsEmp[campo] = col;
+    return col;
+  };
+  // una fecha en una columna nueva toma el formato de fecha de «ÚLTIMO CONTACTO»
+  const estiloFecha = (campo: string, fila: number) => (CAMPOS_FECHA.has(campo) && COLUMNAS_NUEVAS_EMPRESA[campo] && colsEmp.ultimoContacto ? colsEmp.ultimoContacto + fila : undefined);
   for (const op of ops) {
+    if (op.tipo === 'historico') {
+      if (!op.empresa.trim()) continue;
+      if (filaHistorico === 0) { CAB_HISTORICO.forEach((t, i) => cambios.push({ hoja: nombreHistorico, celda: colLetra(i + 1) + 1, valor: t, crearSiFalta: true })); filaHistorico = 1; }
+      const f = ++filaHistorico;
+      [op.curso, op.grupo, op.empresa.trim(), op.alumnos].forEach((v, i) => cambios.push({ hoja: nombreHistorico, celda: colLetra(i + 1) + f, valor: v === '' ? null : v, crearSiFalta: true }));
+      continue;
+    }
     if (op.tipo === 'registro') {
       if (filaHistorial === 0) { CAB_HISTORIAL.forEach((t, i) => cambios.push({ hoja: HOJA_HISTORIAL, celda: colLetra(i + 1) + 1, valor: t, crearSiFalta: true })); filaHistorial = 1; }
       const f = ++filaHistorial;
@@ -276,17 +331,19 @@ export function aCambios(datos: Datos, libro: Libro, ops: Operacion[]): { cambio
       cambios.push({ hoja: a.hoja, celda: col + a.fila, valor: op.valor, fecha: CAMPOS_FECHA.has(op.campo) });
     } else if (op.tipo === 'empresa') {
       const e = datos.empresas.find((x) => x.id === op.id);
-      const col = datos.colsEmpresas[op.campo];
+      const col = colEmpresa(op.campo);
       if (!e || !col || !datos.hojaEmpresas) { conflictos.push(`No se puede guardar «${op.campo}» de la empresa ${op.id}.`); continue; }
-      cambios.push({ hoja: datos.hojaEmpresas, celda: col + e.fila, valor: op.valor, fecha: CAMPOS_FECHA.has(op.campo) });
+      cambios.push({ hoja: datos.hojaEmpresas, celda: col + e.fila, valor: op.valor, fecha: CAMPOS_FECHA.has(op.campo), estiloDe: estiloFecha(op.campo, e.fila) });
     } else if (op.tipo === 'empresa_nueva') {
       if (!datos.hojaEmpresas) { conflictos.push('No hay hoja EMPRESAS.'); continue; }
       if (datos.empresas.some((e) => e.id === op.nombre.toLowerCase())) { conflictos.push(`Ya existe la empresa «${op.nombre}».`); continue; }
       const f = siguienteFilaEmpresa++;
+      // la fila nueva copia estilos y fórmulas de la de encima (si no está ya preparada)
+      if (f > datos.filaCabEmpresas + 1) cambios.push({ hoja: datos.hojaEmpresas, celda: `A${f}`, valor: null, clonarDe: f - 1 });
       const todos: Record<string, Valor> = { nombre: op.nombre, ...op.datos } as Record<string, Valor>;
       for (const [campo, v] of Object.entries(todos)) {
-        const col = datos.colsEmpresas[campo];
-        if (col && v !== undefined && v !== null && v !== '') cambios.push({ hoja: datos.hojaEmpresas, celda: col + f, valor: v, fecha: CAMPOS_FECHA.has(campo) });
+        const col = v !== undefined && v !== null && v !== '' ? colEmpresa(campo) : undefined;
+        if (col && v !== undefined && v !== null && v !== '') cambios.push({ hoja: datos.hojaEmpresas, celda: col + f, valor: v, fecha: CAMPOS_FECHA.has(campo), estiloDe: estiloFecha(campo, f) });
       }
       cambios.push(...formulasFilaNueva(libro, datos.hojaEmpresas, f));
     } else if (op.tipo === 'alumno_nuevo') {

@@ -8,7 +8,7 @@ import { nombreCompleto, type Alumno, type Empresa } from './modelo';
  */
 export type Borrador = { id: string; titulo: string; para: string; asunto: string; cuerpo: string };
 
-const firma = (tutor: string | null) => (tutor ? `${capital(tutor)}\nTutor/a de Formación en Empresa\nFlorida Cicles Formatius` : 'Tutoría de Formación en Empresa\nFlorida Cicles Formatius');
+export const firma = (tutor: string | null) => (tutor ? `${capital(tutor)}\nTutor/a de Formación en Empresa\nFlorida Cicles Formatius` : 'Tutoría de Formación en Empresa\nFlorida Cicles Formatius');
 const capital = (s: string) => s.split(' ').map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join(' ');
 const periodo = (a: Alumno) => (a.fechaInicio ? ` del ${fechaLarga(a.fechaInicio)}${a.fechaFin ? ` al ${fechaLarga(a.fechaFin)}` : ''}` : '');
 

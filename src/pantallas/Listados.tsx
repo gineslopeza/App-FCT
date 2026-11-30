@@ -5,6 +5,7 @@ import { fechaNum, useDerivados } from '../datos/derivados';
 import { FIRMAS, sumarDias } from '../datos/avisos';
 import { PASOS, nombreLista, type Alumno } from '../datos/modelo';
 import { guardarFichero } from '../datos/almacen';
+import { alumnosPorEmpresa } from '../datos/correos';
 import { Empty, Field, PageHeader } from '../componentes/ui';
 import { useImprimir } from '../componentes/Imprimir';
 import { useNotificar } from '../componentes/Notas';
@@ -57,17 +58,31 @@ export default function Listados() {
         filas: empresas.filter((e) => e.hablar).map((e) => [e.nombre, e.hablar!, e.responsable, e.contacto, e.telefono, e.email]),
       }],
     },
-  ], [empresas]);
+    {
+      id: 'cartera', titulo: 'Cartera de empresas', descripcion: 'Todas las empresas con su contacto, el convenio y el alumnado que han tenido este curso y los anteriores.',
+      tablas: () => {
+        const hist = alumnosPorEmpresa(datos.historico);
+        return [{
+          titulo: 'Empresas', columnas: ['Empresa', 'Localidad', 'Contacto', 'Teléfono', 'Correo', 'Ciclos', 'Convenio', 'Fecha convenio', 'Este curso', 'Otros cursos', 'Alumnos otros cursos'],
+          filas: [...empresas].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map((e) => [
+            e.nombre, e.localidad, e.contacto, e.telefono, e.email, e.ciclos, e.convenio || 'No consta', f(e.fechaConvenio), String(e.asignados),
+            hist.get(e.id)?.cursos.join(', ') || e.cursosColaborados, String(hist.get(e.id)?.total ?? ''),
+          ]),
+        }];
+      },
+    },
+  ], [empresas, datos.historico]);
 
   const l = listados.find((x) => x.id === id)!;
   const tablas = l.tablas(curso ? datos.alumnos.filter((a) => a.curso === curso) : datos.alumnos);
   const total = tablas.reduce((n, t) => n + t.filas.length, 0);
-  const titulo = `${l.titulo}${curso && l.id !== 'empresas' ? `, ${curso}` : ''}`;
+  const deEmpresas = l.id === 'empresas' || l.id === 'cartera';
+  const titulo = `${l.titulo}${curso && !deEmpresas ? `, ${curso}` : ''}`;
   const hoy = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
 
   const descargar = async () => {
     const celda = (s: string) => (/[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-    const lineas = tablas.flatMap((t) => [l.id === 'empresas' ? t.columnas : [l.id === 'tutores' ? 'Tutor' : 'Grupo', ...t.columnas], ...t.filas.map((r) => (l.id === 'empresas' ? r : [t.titulo.replace(/ \(\d+\)$/, ''), ...r]))]);
+    const lineas = tablas.flatMap((t) => [deEmpresas ? t.columnas : [l.id === 'tutores' ? 'Tutor' : 'Grupo', ...t.columnas], ...t.filas.map((r) => (deEmpresas ? r : [t.titulo.replace(/ \(\d+\)$/, ''), ...r]))]);
     // sin repetir la cabecera de cada grupo: una sola tabla con la columna «Grupo»
     const cab = lineas[0];
     const cuerpo = lineas.filter((r) => r.join() !== cab.join());
@@ -107,7 +122,7 @@ export default function Listados() {
               className={`chip px-3 py-1 text-sm ${x.id === id ? 'border-blue-600 bg-blue-50 text-blue-800' : 'hover:border-slate-300'}`}>{x.titulo}</button>
           ))}
         </div>
-        {l.id !== 'empresas' && (
+        {!deEmpresas && (
           <Field label="Grupo" className="w-40">
             <select className="input" value={curso} onChange={(e) => setCurso(e.target.value)}>
               <option value="">Todos</option>{datos.cursos.map((c) => <option key={c.codigo}>{c.codigo}</option>)}
