@@ -2,6 +2,10 @@
 
 ## [Sin publicar]
 
+### Correcciones
+
+- La web mostraba la versión anterior (v0.1.0) después de publicar la 0.2.0: el commit de la versión lo hace el robot de GitHub y eso no volvía a publicar la web. Ahora, al terminar una release, se vuelve a publicar la web con la versión nueva.
+
 ## [0.2.0] - 2026-11-30
 
 ### Más fácil de usar
