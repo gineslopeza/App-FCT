@@ -2,6 +2,41 @@
 
 ## [Sin publicar]
 
+### Más fácil de usar
+
+- «Mi día»: cada tutor ve solo lo suyo (su alumnado con el paso que le toca, sus plazos y las empresas que lleva). Es la pantalla de entrada cuando ha dicho quién es.
+- Los pasos de la tramitación usan su nombre completo y cada uno explica qué es y quién lo hace.
+- Cartas y correos ya rellenados para revisar y enviar: confirmar la FE en SAO, recordatorio y advertencia del registro en SAO (alumnado) y petición de confirmación a la empresa. La app no envía nada: abre el correo, copia el texto o lo imprime.
+- Historial de cambios en la ficha de cada alumno y empresa: quién cambió qué y cuándo. Se guarda en el propio fichero (hoja «HISTORIAL» del Excel, que la app crea la primera vez, o tabla `cambios` de SQLite).
+- Listados para imprimir, guardar en PDF o descargar para Excel: FE sin confirmar, alumnado sin empresa o sin tutor, tutores con su alumnado y empresas con las que hablar.
+- Menos color: «Sin empresa» y «Sin tutor» solo se resaltan si la FE empieza en menos de 45 días. En Empresas se explica qué son los asignados y las plazas, y el aviso dice cuántas plazas faltan.
+- Guía corta la primera vez que se abre la app, que se puede volver a ver desde Ajustes.
+- El panel general pasa a llamarse «Panel del centro».
+
+### Base de datos: Excel o SQLite
+
+- La app abre el Excel compartido de siempre o una base de datos SQLite (.sqlite). Reconoce el formato por el contenido del fichero.
+- En Ajustes, «Crear base de datos SQLite con estos datos» pasa el Excel abierto a SQLite sin tocar el Excel.
+- SQLite se guarda con el mismo cuidado que el Excel: comprueba si otro profesor ha guardado, une los cambios y escribe a un temporal antes de sustituir el fichero. Sirve también en una carpeta de OneDrive compartida.
+- La demostración se puede probar en Excel o en SQLite.
+
+### Interfaz
+
+- Panel: cifras con su proporción, avisos agrupados (una línea por curso y plazo en lugar de una por alumno), próximas fechas límite e inicios, tramitación por fases con el paso que más falta, estado de la cartera de empresas y grupos con barras de avance.
+- Búsqueda de alumnado y empresas desde cualquier pantalla (Ctrl+K o «/»).
+- Contadores en el menú: avisos urgentes, empresas con las que hablar y alumnado sin empresa.
+- Alumnado: columna «Siguiente paso» para marcarlo con un clic y vista «Por fases», con cada alumno en la fase de su primer paso pendiente. La búsqueda no distingue tildes.
+- Empresas: ocupación de plazas de cada empresa y total de plazas libres.
+- Reparto: avance de cada profesor (asignados frente a los que le tocan).
+- Pantalla de inicio renovada, con la explicación de los dos formatos.
+- Las pantallas se cargan al entrar en ellas y el motor de SQLite solo cuando se usa: la app arranca antes.
+- Panel: calendario de las próximas diez semanas con una fila por grupo, el último día para confirmar la FE y el día en que empieza; un resumen de una frase con lo que hay que hacer hoy; y «¿Quién eres?» para ver primero tu alumnado y tus empresas.
+- Ficha del alumno: la tramitación aparece primero, por fases, con el paso siguiente destacado.
+- Confirmaciones breves al guardar, con «Deshacer» al marcar pasos, al aplicar la propuesta de tutores y al dar de alta alumnado o empresas.
+- Empresas: los filtros son botones con su número, como en Alumnado, en lugar de tarjetas de cifras.
+- Textos más claros (sin separadores de puntos), cursor, selección y barras de desplazamiento con los colores de la app, y mejor contraste en los textos de ejemplo de los campos.
+
+
 ### Primera versión
 
 - Panel con lo urgente: avisos del plazo de 10 días para confirmar la FE, NUSS pendientes, alumnado menor de edad y sin empresa.

@@ -27,17 +27,18 @@ NOMBRES = ['Lucía', 'Hugo', 'Martina', 'Mateo', 'Sofía', 'Leo', 'Valeria', 'Pa
 APELLIDOS = ['Ferrer', 'Soler', 'Navarro', 'Ortega', 'Pascual', 'Vidal', 'Molina', 'Castro', 'Rubio', 'Marín', 'Serra', 'Gil', 'Blasco', 'Llorens', 'Peris',
              'Mora', 'Climent', 'Aparisi', 'Sanchis', 'Bosch', 'Romero', 'Esteve', 'Tormo', 'Roig']
 EMPRESAS = [
-    ('Redes Ribera SL', 'B00000001', 'Telecomunicaciones', 'Alzira', 'SMR, DAM', 'Contactar', 4, '24/25, 25/26'),
-    ('Software Xúquer SL', 'B00000002', 'Desarrollo de software', 'Alzira', 'DAM', 'Asignada', 3, '25/26'),
-    ('Ayuntamiento de Ejemplo', 'P0000003A', 'Administración pública', 'Carcaixent', 'SMR', 'Disponible', 2, '23/24, 24/25, 25/26'),
-    ('Clínica Demo', 'B00000004', 'Sanidad', 'Algemesí', 'SMR', 'Pendiente respuesta', 2, ''),
-    ('Tienda Informática Sur', 'B00000005', 'Comercio de equipos', 'Sueca', 'SMR, FPB', 'Asignada', 3, '24/25'),
-    ('Estudio Web Naranja', 'B00000006', 'Diseño web', 'Alzira', 'DAM', 'Contactar', 2, '25/26'),
-    ('Cooperativa Agrícola Demo', 'F00000007', 'Agroalimentaria', 'Guadassuar', 'SMR, FPB', 'Disponible', 2, '22/23'),
+    ('Redes Ribera SL', 'B00000001', 'Telecomunicaciones', 'Alzira', 'SMR, DAM', 'Contactar', 8, '24/25, 25/26'),
+    ('Software Xúquer SL', 'B00000002', 'Desarrollo de software', 'Alzira', 'DAM', 'Asignada', 10, '25/26'),
+    ('Ayuntamiento de Ejemplo', 'P0000003A', 'Administración pública', 'Carcaixent', 'SMR', 'Disponible', 6, '23/24, 24/25, 25/26'),
+    ('Clínica Demo', 'B00000004', 'Sanidad', 'Algemesí', 'SMR', 'Pendiente respuesta', 4, ''),
+    ('Tienda Informática Sur', 'B00000005', 'Comercio de equipos', 'Sueca', 'SMR, FPB', 'Asignada', 8, '24/25'),
+    ('Estudio Web Naranja', 'B00000006', 'Diseño web', 'Alzira', 'DAM', 'Contactar', 6, '25/26'),
+    ('Cooperativa Agrícola Demo', 'F00000007', 'Agroalimentaria', 'Guadassuar', 'SMR, FPB', 'Disponible', 6, '22/23'),
     ('Centro de Datos Valle', 'B00000008', 'Servicios TIC', 'Alzira', 'SMR, DAM', 'No disponible', 0, '24/25'),
-    ('Academia Pixel', 'B00000009', 'Formación', 'Alzira', 'DAM, SMR', 'Asignada', 2, ''),
-    ('Hotel Costa Demo', 'B00000010', 'Hostelería', 'Cullera', 'SMR', 'Contactar', 1, '23/24'),
+    ('Academia Pixel', 'B00000009', 'Formación', 'Alzira', 'DAM, SMR', 'Asignada', 10, ''),
+    ('Hotel Costa Demo', 'B00000010', 'Hostelería', 'Cullera', 'SMR', 'Contactar', 4, '23/24'),
 ]
+QUEDAN = {e[0]: e[6] for e in EMPRESAS}
 PROFES = ['MARTA', 'PABLO', 'SONIA', 'ÓSCAR', 'IRENE', 'RAÚL', 'NURIA']
 CURSOS = {  # curso: (nº alumnos, inicio, fin, horas, previstos)
     '1DAM': (18, dt.date(2027, 4, 12), dt.date(2027, 5, 28), 150, 20),
@@ -84,7 +85,11 @@ def hoja_curso(nombre, curso, n, ini, fin, horas, anterior=False):
         ws.cell(r, 10, f'=IF(I{r}="","",DATEDIF(I{r},TODAY(),"Y"))')
         ws.cell(r, 14, f'=IF($A{r}="","",COUNTIF(O{r}:AD{r},TRUE)/16)')
         avance = random.choice([0, 0, 1, 2, 4, 7, 9, 13]) if not anterior else 16
-        emp = random.choice(EMPRESAS)[0] if avance >= 1 or random.random() < 0.3 else ''
+        # este curso, solo empresas disponibles y con plazas libres (como haría el equipo); otros años, cualquiera
+        libres = [e[0] for e in EMPRESAS if anterior or (e[5] != 'No disponible' and QUEDAN[e[0]] > 0)]
+        emp = random.choice(libres) if libres and (avance >= 1 or random.random() < 0.3) else ''
+        if emp and not anterior:
+            QUEDAN[emp] -= 1
         for j in range(16):
             ws.cell(r, 15 + j, j < avance or (j == 0 and bool(fila[6])))
         if emp:

@@ -21,6 +21,7 @@ export type Cambio = {
   fecha?: boolean;          // el número es una fecha (serie de Excel)
   formula?: string;         // escribir una fórmula en lugar de un valor
   clonarDe?: number;        // antes de escribir, si la fila no existe, crearla copiando la fila indicada (estilos, casillas y fórmulas; sin valores)
+  crearSiFalta?: boolean;   // si la hoja no existe, se añade al final del libro (la del historial)
 };
 
 // ------------------------------------------------------------------ utilidades
@@ -173,7 +174,7 @@ export function aplicarCambios(libro: Libro, cambios: Cambio[]): Uint8Array {
   const porHoja = new Map<string, Cambio[]>();
   for (const c of cambios) porHoja.set(c.hoja, [...(porHoja.get(c.hoja) ?? []), c]);
   for (const [nombre, cs] of porHoja) {
-    const h = hoja(libro, nombre);
+    const h = hoja(libro, nombre) ?? (cs.some((c) => c.crearSiFalta) ? { nombre, ruta: crearHoja(partes, nombre) } : null);
     if (!h) throw new Error(`No existe la hoja «${nombre}» en el Excel.`);
     let xml = strFromU8(partes[h.ruta]);
     for (const c of cs) {
@@ -190,6 +191,26 @@ export function aplicarCambios(libro: Libro, cambios: Cambio[]): Uint8Array {
   const wb = strFromU8(partes['xl/workbook.xml']);
   if (!/fullCalcOnLoad="1"/.test(wb)) partes['xl/workbook.xml'] = strToU8(wb.replace(/<calcPr([^>]*?)\/>/, '<calcPr$1 fullCalcOnLoad="1"/>'));
   return zipSync(partes, { level: 6 });
+}
+
+/** Añade una hoja vacía al final del libro, sin tocar las demás (índices de nombres definidos incluidos). Devuelve su ruta. */
+function crearHoja(partes: Record<string, Uint8Array>, nombre: string): string {
+  const n = Math.max(0, ...Object.keys(partes).map((p) => +(/^xl\/worksheets\/sheet(\d+)\.xml$/.exec(p)?.[1] ?? 0))) + 1;
+  const ruta = `xl/worksheets/sheet${n}.xml`;
+  partes[ruta] = strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    + '<dimension ref="A1"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>'
+    + '<cols><col min="1" max="1" width="18" customWidth="1"/><col min="2" max="3" width="14" customWidth="1"/><col min="4" max="4" width="28" customWidth="1"/><col min="5" max="5" width="30" customWidth="1"/><col min="6" max="6" width="60" customWidth="1"/></cols>'
+    + '<sheetData/><pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>');
+  const relsRuta = 'xl/_rels/workbook.xml.rels';
+  const rels = strFromU8(partes[relsRuta]);
+  const rid = 'rId' + (Math.max(0, ...[...rels.matchAll(/Id="rId(\d+)"/g)].map((m) => +m[1])) + 1);
+  partes[relsRuta] = strToU8(rels.replace('</Relationships>', `<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${n}.xml"/></Relationships>`));
+  const wb = strFromU8(partes['xl/workbook.xml']);
+  const id = Math.max(0, ...[...wb.matchAll(/<sheet\s[^>]*?sheetId="(\d+)"/g)].map((m) => +m[1])) + 1;
+  partes['xl/workbook.xml'] = strToU8(wb.replace('</sheets>', `<sheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" name="${escapar(nombre)}" sheetId="${id}" r:id="${rid}"/></sheets>`));
+  const ct = strFromU8(partes['[Content_Types].xml']);
+  partes['[Content_Types].xml'] = strToU8(ct.replace('</Types>', `<Override PartName="/${ruta}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`));
+  return ruta;
 }
 
 /** Si se ha escrito en la fila siguiente a una tabla de Excel, la tabla se alarga (como hace Excel al escribir debajo). */

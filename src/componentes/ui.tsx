@@ -116,16 +116,42 @@ export function PanelLateral({ titulo, subtitulo, onClose, children, acciones }:
   );
 }
 
-export function Kpi({ valor, texto, tono, onClick, activo }: { valor: ReactNode; texto: ReactNode; tono?: 'aviso' | 'ok' | 'peligro'; onClick?: () => void; activo?: boolean }) {
-  const color = tono === 'peligro' ? 'text-red-700' : tono === 'aviso' ? 'text-amber-700' : tono === 'ok' ? 'text-emerald-700' : '';
-  const C = onClick ? 'button' : 'div';
+type Tono = 'aviso' | 'ok' | 'peligro';
+
+/** Barra de proporción con el porcentaje accesible. */
+export function Barra({ valor, total, tono, etiqueta, className = '', alto = 'h-1.5' }: { valor: number; total: number; tono?: Tono; etiqueta: string; className?: string; alto?: string }) {
+  const p = total ? Math.min(100, Math.round((valor / total) * 100)) : 0;
+  const color = tono === 'peligro' ? 'bg-red-600' : tono === 'aviso' ? 'bg-tiza' : tono === 'ok' ? 'bg-emerald-600' : 'bg-blue-600';
   return (
-    <C onClick={onClick} aria-pressed={onClick ? !!activo : undefined}
-      className={`kpi text-left ${onClick ? 'transition-colors hover:border-slate-300' : ''} ${activo ? 'border-blue-600 ring-2 ring-blue-100' : ''}`}>
-      <span className={`kpi-valor ${color}`}>{valor}</span>
-      <span className="kpi-texto">{texto}</span>
-    </C>
+    <div className={`${alto} w-full overflow-hidden rounded-full bg-slate-200 ${className}`} role="progressbar" aria-label={etiqueta} aria-valuenow={p} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${valor} de ${total}`}>
+      <div className={`h-full rounded-full ${color} transition-[width] duration-300`} style={{ width: `${p}%` }} />
+    </div>
   );
+}
+
+/** Barra apilada con leyenda en texto (el color nunca va solo). */
+export function BarraApilada({ partes, etiqueta }: { partes: { texto: string; valor: number; color: string; onClick?: () => void }[]; etiqueta: string }) {
+  const total = partes.reduce((a, p) => a + p.valor, 0);
+  return (
+    <div>
+      <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`${etiqueta}: ${partes.filter((p) => p.valor).map((p) => `${p.texto} ${p.valor}`).join(', ')}`}>
+        {total > 0 && partes.filter((p) => p.valor).map((p) => <span key={p.texto} className={p.color} style={{ width: `${(p.valor / total) * 100}%` }} />)}
+      </div>
+      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+        {partes.map((p) => {
+          const contenido = <><span className={`inline-block size-2.5 rounded-sm ${p.color}`} aria-hidden />{p.texto}<strong className="text-slate-900 tabular-nums">{p.valor}</strong></>;
+          return <li key={p.texto}>{p.onClick ? <button className="flex items-center gap-1.5 rounded hover:underline" onClick={p.onClick}>{contenido}</button> : <span className="flex items-center gap-1.5">{contenido}</span>}</li>;
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** Contador pequeño junto a un texto (menú, pestañas). */
+export function Insignia({ n, tono, etiqueta }: { n: number; tono?: Tono; etiqueta: string }) {
+  if (!n) return null;
+  const c = tono === 'peligro' ? 'insignia-peligro' : tono === 'aviso' ? 'insignia-aviso' : 'insignia-neutra';
+  return <span className={`ml-auto inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums ${c}`} aria-label={`${n} ${etiqueta}`}>{n}</span>;
 }
 
 const TONOS_ESTADO: Record<string, string> = {
@@ -143,7 +169,7 @@ export function ChipEstado({ estado }: { estado: string }) {
 export function Seccion({ titulo, children, accion }: { titulo: string; children: ReactNode; accion?: ReactNode }) {
   return (
     <section className="mb-5">
-      <div className="mb-2 flex items-center justify-between gap-2"><h3 className="text-xs font-bold tracking-wide text-slate-500 uppercase">{titulo}</h3>{accion}</div>
+      <div className="mb-2 flex items-center justify-between gap-2"><h3 className="text-sm font-bold text-slate-800">{titulo}</h3>{accion}</div>
       {children}
     </section>
   );

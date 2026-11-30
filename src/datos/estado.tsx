@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { abrirLibro, aplicarCambios, type Libro } from './xlsx';
-import { aCambios, leerDatos, type Datos, type Operacion } from './modelo';
+import type { Datos, Operacion } from './modelo';
+import { abrirDocumentoYa, type Documento } from './documento';
+import { registrosDe } from './historial';
 import { FicheroCambiado, mismaVersion, type Almacen, type EstadoFichero, type Version } from './almacen';
 
 /**
- * Estado compartido de la app y sincronización con el Excel.
+ * Estado compartido de la app y sincronización con el fichero (Excel compartido o base de datos SQLite).
  *
  * - Cada cambio se ve al instante (se aplica a la copia en memoria) y se guarda en el Excel a los pocos
  *   milisegundos, junto con los que lleguen mientras tanto.
@@ -37,24 +38,20 @@ export const useApp = () => { const c = useContext(Contexto); if (!c) throw new 
 const ESPERA_GUARDADO = 600;
 const CADA_CUANTO_MIRAR = 10_000;
 
-export function ProveedorDatos({ almacen, inicial, children }: { almacen: Almacen; inicial: { libro: Libro; version: Version }; children: ReactNode }) {
+export function ProveedorDatos({ almacen, inicial, children }: { almacen: Almacen; inicial: { documento: Documento; version: Version }; children: ReactNode }) {
   const base = useRef(inicial);                     // lo último leído o guardado en el fichero
   const pendientes = useRef<Operacion[]>([]);
   const ocupado = useRef(false);
   const temporizador = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const [vista, setVista] = useState<{ libro: Libro; datos: Datos }>(() => ({ libro: inicial.libro, datos: leerDatos(inicial.libro) }));
+  const [datos, setDatos] = useState<Datos>(() => inicial.documento.datos);
   const [guardado, setGuardado] = useState<EstadoGuardado>({ fase: 'guardado', cuando: Date.now() });
   const [fichero, setFichero] = useState<EstadoFichero>({ abiertoPor: null, copiasConflicto: [] });
   const [aviso, setAviso] = useState<string | null>(null);
 
   /** Vista = fichero + cambios pendientes (para que la pantalla responda al momento). */
   const recalcularVista = useCallback(() => {
-    const { libro } = base.current;
-    if (!pendientes.current.length) { setVista({ libro, datos: leerDatos(libro) }); return; }
-    const d0 = leerDatos(libro);
-    const { cambios } = aCambios(d0, libro, pendientes.current);
-    const l2 = abrirLibro(aplicarCambios(libro, cambios));
-    setVista({ libro: l2, datos: leerDatos(l2) });
+    const { documento } = base.current;
+    setDatos(pendientes.current.length ? documento.aplicar(pendientes.current).documento.datos : documento.datos);
   }, []);
 
   const guardar = useCallback(async () => {
@@ -65,22 +62,20 @@ export function ProveedorDatos({ almacen, inicial, children }: { almacen: Almace
     setGuardado({ fase: 'guardando' });
     try {
       for (let intento = 0; ; intento++) {
-        let { libro, version } = base.current;
+        let { documento, version } = base.current;
         const actual = await almacen.version();
         let releido = false;
         if (!mismaVersion(actual, version)) {
           const r = await almacen.leer();
-          libro = abrirLibro(r.bytes); version = r.version; base.current = { libro, version }; releido = true;
+          documento = abrirDocumentoYa(r.bytes); version = r.version; base.current = { documento, version }; releido = true;
         }
-        const d = leerDatos(libro);
-        const { cambios, conflictos } = aCambios(d, libro, ops);
-        if (conflictos.length) setAviso(`No se ha podido guardar todo: ${conflictos.join(' ')}`);
+        const res = documento.aplicar(ops);
+        if (res.conflictos.length) setAviso(`No se ha podido guardar todo: ${res.conflictos.join(' ')}`);
         else if (releido) setAviso('Otro profesor había guardado cambios: se han unido con los tuyos.');
-        if (!cambios.length) break;
-        const bytes = aplicarCambios(libro, cambios);
+        if (!res.bytes) break;
         try {
-          const v = await almacen.escribir(bytes, version);
-          base.current = { libro: abrirLibro(bytes), version: v };
+          const v = await almacen.escribir(res.bytes, version);
+          base.current = { documento: res.documento, version: v };
           break;
         } catch (e) {
           if (e instanceof FicheroCambiado && intento < 3) continue; // alguien ha guardado justo ahora: otra vuelta
@@ -105,7 +100,9 @@ export function ProveedorDatos({ almacen, inicial, children }: { almacen: Almace
   }, [guardar]);
 
   const cambiar = useCallback((o: Operacion | Operacion[]) => {
-    pendientes.current.push(...(Array.isArray(o) ? o : [o]));
+    const ops = Array.isArray(o) ? o : [o];
+    // cada cambio deja su línea en el historial del fichero (quién, cuándo y qué)
+    pendientes.current.push(...ops, ...registrosDe(ops, base.current.documento.datos, leerPreferencias().yo));
     setGuardado({ fase: 'pendiente' });
     try { recalcularVista(); } catch (e) { setAviso((e as Error).message); }
     programar();
@@ -113,7 +110,7 @@ export function ProveedorDatos({ almacen, inicial, children }: { almacen: Almace
 
   const recargar = useCallback(async () => {
     const r = await almacen.leer();
-    base.current = { libro: abrirLibro(r.bytes), version: r.version };
+    base.current = { documento: abrirDocumentoYa(r.bytes), version: r.version };
     recalcularVista();
   }, [almacen, recalcularVista]);
 
@@ -127,7 +124,7 @@ export function ProveedorDatos({ almacen, inicial, children }: { almacen: Almace
         const v = await almacen.version();
         if (!mismaVersion(v, base.current.version)) {
           await recargar();
-          if (vivo) setAviso('El Excel ha cambiado (otro profesor o Excel): datos actualizados.');
+          if (vivo) setAviso('Otro profesor ha guardado cambios: datos actualizados.');
         }
       } catch { /* sin conexión con el fichero: se reintenta en la siguiente vuelta */ }
     };
@@ -146,9 +143,9 @@ export function ProveedorDatos({ almacen, inicial, children }: { almacen: Almace
   }, []);
 
   const valor = useMemo<Ctx>(() => ({
-    almacen, datos: vista.datos, guardado, fichero, aviso, cerrarAviso: () => setAviso(null), cambiar, recargar,
+    almacen, datos, guardado, fichero, aviso, cerrarAviso: () => setAviso(null), cambiar, recargar,
     reintentar: () => { void guardar(); },
-  }), [almacen, vista, guardado, fichero, aviso, cambiar, recargar, guardar]);
+  }), [almacen, datos, guardado, fichero, aviso, cambiar, recargar, guardar]);
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
 

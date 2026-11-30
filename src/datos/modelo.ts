@@ -10,7 +10,7 @@ export const norm = (x: unknown) =>
 
 // ------------------------------------------------------------------ tipos
 
-export type Paso = { clave: string; label: string; corto: string; fase: 'datos' | 'empresa' | 'formacion' | 'cierre' };
+export type Paso = { clave: string; label: string; corto: string; fase: 'datos' | 'empresa' | 'formacion' | 'cierre'; /** Qué es y quién lo hace, en una frase. */ ayuda: string };
 export type Alumno = {
   id: string; hoja: string; curso: string; fila: number;
   nombre: string; apellido1: string; apellido2: string; grupo: string; nia: string; nif: string; nuss: string;
@@ -29,8 +29,16 @@ export type Empresa = {
 export type FilaReparto = { fila: number; curso: string; profesor: string; codigo: string; horas: number; peso: number; ajuste: number; cols: Record<string, string> };
 export type Curso = { codigo: string; hoja: string; previstos: number | null; fila: number | null };
 export type Historico = { curso: string; grupo: string; empresa: string; alumnos: number };
+/** Una línea del historial de cambios: quién cambió qué y cuándo (hoja «HISTORIAL» o tabla `cambios`). */
+export type Registro = { fecha: string; quien: string; tipo: 'alumno' | 'empresa'; clave: string; nombre: string; texto: string };
+export const HOJA_HISTORIAL = 'HISTORIAL';
+const CAB_HISTORIAL = ['FECHA', 'PROFESOR', 'TIPO', 'CLAVE', 'NOMBRE', 'CAMBIO'];
 export type Datos = {
+  /** De dónde salen los datos: el Excel compartido o una base de datos SQLite. */
+  formato: 'excel' | 'sqlite';
   cursos: Curso[]; alumnos: Alumno[]; empresas: Empresa[]; reparto: FilaReparto[]; historico: Historico[];
+  /** Historial de cambios hechos desde la app, del más antiguo al más reciente. */
+  cambios: Registro[];
   hojaReparto: string | null; hojaEmpresas: string | null; colsEmpresas: Record<string, string>; filaCabEmpresas: number;
   /** Hojas de alumnado de este curso: fila de cabeceras y columnas (también las que aún no tienen alumnos). */
   hojasAlumnado: Record<string, { curso: string; filaCab: number; cols: Record<string, string> }>;
@@ -39,22 +47,30 @@ export type Datos = {
 
 /** Pasos de la tramitación (columnas de casillas de la hoja de 2TSMR). */
 export const PASOS: Paso[] = [
-  { clave: 'nuss_ok', label: 'NUSS del alumno', corto: 'NUSS', fase: 'datos' },
-  { clave: 'empresa_asignada', label: 'Empresa asignada', corto: 'Empresa', fase: 'empresa' },
-  { clave: 'empresa_sao', label: 'Empresa en SAO', corto: 'En SAO', fase: 'empresa' },
-  { clave: 'convenio_vigor', label: 'Convenio en vigor', corto: 'Convenio', fase: 'empresa' },
-  { clave: 'conv_direccion', label: 'Convenio firmado por dirección', corto: 'Conv. dirección', fase: 'empresa' },
-  { clave: 'conv_empresa', label: 'Convenio firmado por la empresa', corto: 'Conv. empresa', fase: 'empresa' },
-  { clave: 'conv_sao', label: 'Convenio subido a SAO', corto: 'Conv. en SAO', fase: 'empresa' },
-  { clave: 'form_creada', label: 'Formación creada en SAO', corto: 'Creada', fase: 'formacion' },
-  { clave: 'form_tutor', label: 'Formación firmada por el tutor', corto: 'Firma tutor', fase: 'formacion' },
-  { clave: 'form_direccion', label: 'Formación firmada por dirección', corto: 'Firma dirección', fase: 'formacion' },
-  { clave: 'form_autorizada', label: 'Formación autorizada', corto: 'Autorizada', fase: 'formacion' },
-  { clave: 'form_alumno', label: 'Formación firmada por el alumno', corto: 'Firma alumno', fase: 'formacion' },
-  { clave: 'form_empresa', label: 'Formación firmada por la empresa', corto: 'Firma empresa', fase: 'formacion' },
-  { clave: 'ra', label: 'Resultados de aprendizaje asignados', corto: 'RA', fase: 'cierre' },
-  { clave: 'gestion_completa', label: 'Gestión completa', corto: 'Completa', fase: 'cierre' },
-  { clave: 'laboral', label: 'Comunicado a departamento de prácticas / laboral', corto: 'Laboral', fase: 'cierre' },
+  { clave: 'nuss_ok', label: 'NUSS del alumno', corto: 'NUSS', fase: 'datos', ayuda: 'El número de la Seguridad Social del alumno. Sin él no hay alta en la Seguridad Social; el alumnado extracomunitario sin NUSS firma el documento de información y queda cubierto por el seguro de CASER.' },
+  { clave: 'empresa_asignada', label: 'Empresa asignada', corto: 'Empresa', fase: 'empresa', ayuda: 'El equipo ha decidido en qué empresa hará la FE.' },
+  { clave: 'empresa_sao', label: 'Empresa en SAO', corto: 'En SAO', fase: 'empresa', ayuda: 'La empresa ya existe en ITACA SAO-Gestió. Si es de la Generalitat no la crea el centro: se pide a formacio_empresa@gva.es con el asunto «Alta empresa GVA».' },
+  { clave: 'convenio_vigor', label: 'Convenio en vigor', corto: 'Convenio', fase: 'empresa', ayuda: 'Hay un convenio vigente entre el centro y la empresa para este curso.' },
+  { clave: 'conv_direccion', label: 'Convenio firmado por dirección', corto: 'Conv. dirección', fase: 'empresa', ayuda: 'Dirección ha firmado el convenio con la empresa.' },
+  { clave: 'conv_empresa', label: 'Convenio firmado por la empresa', corto: 'Conv. empresa', fase: 'empresa', ayuda: 'La empresa ha firmado el convenio.' },
+  { clave: 'conv_sao', label: 'Convenio subido a SAO', corto: 'Conv. en SAO', fase: 'empresa', ayuda: 'El convenio firmado está subido a SAO.' },
+  { clave: 'form_creada', label: 'Formación creada en SAO', corto: 'Creada', fase: 'formacion', ayuda: 'La formación (FE) del alumno está creada en SAO con empresa, fechas y horas. Los resultados de aprendizaje se pueden añadir después.' },
+  { clave: 'form_tutor', label: 'Formación firmada por el tutor', corto: 'Firma tutor', fase: 'formacion', ayuda: 'Primera de las cuatro confirmaciones: la del tutor o tutora del centro, en SAO.' },
+  { clave: 'form_direccion', label: 'Formación firmada por dirección', corto: 'Firma dirección', fase: 'formacion', ayuda: 'Confirmación de Dirección en SAO. Avisa a Dirección cuando estén las tuyas.' },
+  { clave: 'form_autorizada', label: 'Formación autorizada', corto: 'Autorizada', fase: 'formacion', ayuda: 'SAO da la formación por autorizada.' },
+  { clave: 'form_alumno', label: 'Formación firmada por el alumno', corto: 'Firma alumno', fase: 'formacion', ayuda: 'Confirmación del alumno en SAO (tiene una guía para hacerlo). Si es menor de edad, antes hace falta la autorización firmada de su familia.' },
+  { clave: 'form_empresa', label: 'Formación firmada por la empresa', corto: 'Firma empresa', fase: 'formacion', ayuda: 'Confirmación de la empresa en SAO (tiene una guía para hacerlo). Con esta están las cuatro: tienen que estar 10 días naturales antes del inicio.' },
+  { clave: 'ra', label: 'Resultados de aprendizaje asignados', corto: 'RA', fase: 'cierre', ayuda: 'Los resultados de aprendizaje que se trabajan en la empresa están asignados en SAO.' },
+  { clave: 'gestion_completa', label: 'Gestión completa', corto: 'Completa', fase: 'cierre', ayuda: 'Toda la tramitación en SAO está hecha.' },
+  { clave: 'laboral', label: 'Comunicado a departamento de prácticas / laboral', corto: 'Laboral', fase: 'cierre', ayuda: 'Se ha comunicado al departamento de prácticas y laboral del centro.' },
+];
+
+/** Fases de la tramitación, en orden. */
+export const FASES: { id: Paso['fase']; titulo: string }[] = [
+  { id: 'datos', titulo: 'Datos del alumno' },
+  { id: 'empresa', titulo: 'Empresa y convenio' },
+  { id: 'formacion', titulo: 'Formación en SAO' },
+  { id: 'cierre', titulo: 'Cierre' },
 ];
 
 const CAB_ALUMNO: Record<string, string> = {
@@ -209,7 +225,15 @@ export function leerDatos(libro: Libro): Datos {
     const m = CURSO_RE.exec(h.nombre);
     if (m && m[2] === actual && !cursos.some((c) => c.codigo === m[1])) cursos.push({ codigo: m[1], hoja: h.nombre, previstos: null, fila: null });
   }
-  return { cursos, alumnos, empresas, reparto, historico, hojaReparto: hr?.nombre ?? null, hojaEmpresas: he?.nombre ?? null, colsEmpresas, filaCabEmpresas, hojasAlumnado, cursoEscolar, avisosLectura: avisos };
+  // Historial de cambios (hoja «HISTORIAL», la crea la app la primera vez que guarda)
+  const cambios: Registro[] = [];
+  const hh = libro.hojas.find((h) => norm(h.nombre) === HOJA_HISTORIAL);
+  if (hh) for (let f = 2; f <= hh.maxFila; f++) {
+    const c = (col: string) => txt(valor(hh, col + f));
+    if (!c('A') && !c('F')) continue;
+    cambios.push({ fecha: c('A'), quien: c('B'), tipo: norm(c('C')) === 'EMPRESA' ? 'empresa' : 'alumno', clave: c('D'), nombre: c('E'), texto: c('F') });
+  }
+  return { formato: 'excel', cursos, alumnos, empresas, reparto, historico, cambios, hojaReparto: hr?.nombre ?? null, hojaEmpresas: he?.nombre ?? null, colsEmpresas, filaCabEmpresas, hojasAlumnado, cursoEscolar, avisosLectura: avisos };
 }
 
 // ------------------------------------------------------------------ escritura (cambios → celdas)
@@ -219,7 +243,8 @@ export type Operacion =
   | { tipo: 'empresa'; id: string; fila: number; campo: string; valor: Valor }
   | { tipo: 'empresa_nueva'; nombre: string; datos: Partial<Record<string, Valor>> }
   | { tipo: 'alumno_nuevo'; hoja: string; datos: { nombre: string; apellido1?: string; apellido2?: string; nia?: string } }
-  | { tipo: 'reparto'; curso: string; profesor: string; campo: 'horas' | 'peso' | 'ajuste'; valor: Valor };
+  | { tipo: 'reparto'; curso: string; profesor: string; campo: 'horas' | 'peso' | 'ajuste'; valor: Valor }
+  | { tipo: 'registro'; r: Registro };
 
 const CAMPOS_FECHA = new Set(['fechaInicio', 'fechaFin', 'fechaNacimiento', 'ultimoContacto', 'fechaProxima']);
 export const claveAlumno = (a: Pick<Alumno, 'nia' | 'nombre' | 'apellido1'>) => (a.nia || `${a.nombre} ${a.apellido1}`).toLowerCase();
@@ -234,7 +259,15 @@ export function aCambios(datos: Datos, libro: Libro, ops: Operacion[]): { cambio
   let siguienteFilaEmpresa = Math.max(datos.filaCabEmpresas, ...datos.empresas.map((e) => e.fila)) + 1;
   const siguienteFilaAlumno: Record<string, number> = {};
   const claves = new Set(datos.alumnos.map((a) => a.hoja + '#' + claveAlumno(a)));
+  let filaHistorial = hoja(libro, HOJA_HISTORIAL)?.maxFila ?? 0;
   for (const op of ops) {
+    if (op.tipo === 'registro') {
+      if (filaHistorial === 0) { CAB_HISTORIAL.forEach((t, i) => cambios.push({ hoja: HOJA_HISTORIAL, celda: colLetra(i + 1) + 1, valor: t, crearSiFalta: true })); filaHistorial = 1; }
+      const f = ++filaHistorial;
+      const { fecha, quien, tipo, clave, nombre, texto } = op.r;
+      [fecha, quien, tipo === 'empresa' ? 'Empresa' : 'Alumno', clave, nombre, texto].forEach((v, i) => cambios.push({ hoja: HOJA_HISTORIAL, celda: colLetra(i + 1) + f, valor: v || null, crearSiFalta: true }));
+      continue;
+    }
     if (op.tipo === 'alumno') {
       const a = datos.alumnos.find((x) => x.hoja === op.hoja && claveAlumno(x) === op.clave);
       if (!a) { conflictos.push(`No se encuentra a ${op.clave} en «${op.hoja}» (¿se ha borrado o cambiado el nombre?).`); continue; }

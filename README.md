@@ -2,13 +2,23 @@
 
 Seguimiento de la formación en empresa (FE/FCT) del centro: qué empresas hay y con cuáles hay que hablar, la tramitación de cada alumno en SAO, el reparto de tutorías por horas y el histórico de otros cursos.
 
-La **base de datos es el Excel compartido** del departamento (OneDrive / SharePoint). La app no tiene servidor ni guarda datos en ningún otro sitio: lee y escribe ese Excel en el equipo de cada profesor, conservando sus fórmulas, casillas, comentarios y validaciones.
+La **base de datos es el Excel compartido** del departamento (OneDrive / SharePoint) **o una base de datos SQLite** creada a partir de él. La app no tiene servidor ni guarda datos en ningún otro sitio: lee y escribe ese fichero en el equipo de cada profesor. Con el Excel conserva sus fórmulas, casillas, comentarios y validaciones.
+
+### Excel o SQLite
+
+| | Excel (.xlsx) | SQLite (.sqlite) |
+|---|---|---|
+| Se edita también fuera de la app | Sí, con Excel | Con un visor de SQLite (DB Browser, DBeaver) |
+| Tamaño y velocidad al guardar | Mayor | Menor |
+| Compartido en OneDrive | Sí | Sí, con el mismo mecanismo |
+
+Para pasar a SQLite: Ajustes → «Crear base de datos SQLite con estos datos». El Excel no se toca; a partir de ahí todo el departamento debe abrir la base de datos. SQLite funciona con [sql.js](https://sql.js.org) (WebAssembly): el fichero se lee entero, se trabaja en memoria y se guarda entero comprobando antes que nadie lo haya cambiado, así que nunca queda abierto a la vez desde dos equipos.
 
 ## Cómo se usa
 
 - **Escritorio (Windows)**: instala `App FCT_x.y.z_x64-setup.exe` de la [última versión](https://github.com/gineslopeza/App-FCT/releases/latest) y elige el Excel en tu carpeta de OneDrive sincronizada (en SharePoint: «Sincronizar» o «Agregar acceso directo a Mis archivos»). Se actualiza sola al abrirla.
 - **Web**: en Edge o Chrome, en https://gineslopeza.github.io/App-FCT/. El Excel se elige del propio equipo y no sale del navegador.
-- **Demostración**: «Probar con datos inventados» en la pantalla inicial.
+- **Demostración**: «Probar con datos inventados», en Excel o en SQLite, en la pantalla inicial.
 
 ## Trabajo compartido
 

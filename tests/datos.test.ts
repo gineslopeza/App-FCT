@@ -157,7 +157,7 @@ describe('avisos', () => {
     expect(hayQueHablar(e, 1, '2026-11-26')).toBeNull();
     expect(hayQueHablar({ ...e, estado: 'Contactar' }, 0)).toMatch(/contactar/);
     expect(hayQueHablar({ ...e, fechaProxima: '2026-11-20', proximaAccion: 'Llamar' }, 0, '2026-11-26')).toMatch(/Llamar/);
-    expect(hayQueHablar(e, 3)).toMatch(/3 alumnos y 2 plazas/);
+    expect(hayQueHablar(e, 3)).toBe('Falta 1 plaza: 3 alumnos asignados y 2 plazas ofrecidas');
   });
 });
 
@@ -169,5 +169,21 @@ describe('almacén', () => {
     expect(esCopiaConflicto('FCT_26_27.xlsx', 'FCT_26_27 (1).xlsx')).toBe(true);
     expect(esCopiaConflicto('FCT_26_27.xlsx', 'Otro.xlsx')).toBe(false);
     expect(esCopiaConflicto('FCT_26_27.xlsx', '~$FCT_26_27.xlsx')).toBe(false);
+  });
+});
+
+describe('avisos agrupados', () => {
+  it('une los avisos iguales del mismo curso y fecha', async () => {
+    const { agruparAvisos, textoGrupo } = await import('../src/datos/avisos');
+    const al = (nombre: string, curso: string) => ({ nombre, apellido1: 'X', apellido2: '', curso }) as any;
+    const g = agruparAvisos([
+      { nivel: 'urgente', tipo: 'plazo', texto: '', alumno: al('Ana', '2DAM'), fecha: '2026-12-04' },
+      { nivel: 'urgente', tipo: 'plazo', texto: '', alumno: al('Luis', '2DAM'), fecha: '2026-12-04' },
+      { nivel: 'urgente', tipo: 'plazo', texto: '', alumno: al('Eva', '1DAM'), fecha: '2026-12-04' },
+      { nivel: 'atencion', tipo: 'nuss', texto: '', alumno: al('Pau', '2DAM'), fecha: '2026-12-14' },
+    ]);
+    expect(g.map((x) => [x.curso, x.avisos.length])).toEqual([['1DAM', 1], ['2DAM', 2], ['2DAM', 1]]);
+    expect(textoGrupo(g[1], '2026-11-30')).toBe('2 alumnos: confirmar la FE antes del 4 dic (quedan 4 días)');
+    expect(textoGrupo(g[0], '2026-11-30')).toMatch(/^Eva X: confirmar/);
   });
 });
