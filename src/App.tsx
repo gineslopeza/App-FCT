@@ -1,14 +1,20 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { AlertTriangle, Building2, CheckCircle2, CircleAlert, FileSpreadsheet, FolderOpen, GraduationCap, LayoutDashboard, Loader2, RefreshCw, Scale, Settings, X } from 'lucide-react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AlertTriangle, Building2, CheckCircle2, CircleAlert, Database, FileSpreadsheet, FolderOpen, GraduationCap, LayoutDashboard, Loader2, RefreshCw, Scale, Search, Settings, X } from 'lucide-react';
 import { abrirDocumento, type Documento } from './datos/documento';
-import { almacenDemo, almacenEscritorio, almacenNavegador, enEscritorio, navegadorCompatible, pedirPermiso, recordarManejador, ultimoManejador, type Almacen, type Version } from './datos/almacen';
+import { EXTENSIONES, almacenDemo, almacenEscritorio, almacenNavegador, enEscritorio, navegadorCompatible, pedirPermiso, recordarManejador, ultimoManejador, type Almacen, type Version } from './datos/almacen';
 import { ProveedorDatos, useApp, usePreferencias } from './datos/estado';
+import { useDerivados } from './datos/derivados';
+import { todosLosAvisos } from './datos/avisos';
 import { Actualizaciones, buscarActualizacion } from './componentes/Actualizaciones';
-import Panel from './pantallas/Panel';
-import Empresas from './pantallas/Empresas';
-import Alumnado from './pantallas/Alumnado';
-import Reparto from './pantallas/Reparto';
-import Ajustes from './pantallas/Ajustes';
+import { Buscador } from './componentes/Buscador';
+import { Insignia, Loading } from './componentes/ui';
+
+// Cada pantalla se carga al entrar en ella: la app arranca antes
+const Panel = lazy(() => import('./pantallas/Panel'));
+const Empresas = lazy(() => import('./pantallas/Empresas'));
+const Alumnado = lazy(() => import('./pantallas/Alumnado'));
+const Reparto = lazy(() => import('./pantallas/Reparto'));
+const Ajustes = lazy(() => import('./pantallas/Ajustes'));
 
 export const VERSION = __APP_VERSION__;
 const RUTA_GUARDADA = 'app-fct:ruta';
@@ -26,10 +32,11 @@ export default function App() {
     document.documentElement.classList.toggle('dark', oscuro);
   }, [prefs.tema]);
 
-  const abrir = useCallback(async (crear: () => Promise<Almacen>, etiqueta: string) => {
+  const abrir = useCallback(async (crear: () => Promise<Almacen | null>, etiqueta: string) => {
     setCargando(etiqueta); setError(null);
     try {
       const almacen = await crear();
+      if (!almacen) return;
       const { bytes, version } = await almacen.leer();
       setAbierto({ almacen, documento: await abrirDocumento(bytes), version });
       if (almacen.ruta) localStorage.setItem(RUTA_GUARDADA, almacen.ruta);
@@ -48,30 +55,32 @@ export default function App() {
   if (abierto) {
     return (
       <ProveedorDatos almacen={abierto.almacen} inicial={{ documento: abierto.documento, version: abierto.version }} key={abierto.almacen.nombre + abierto.version.mtime}>
-        <Marco onCerrar={() => { setAbierto(null); localStorage.removeItem(RUTA_GUARDADA); }} />
+        <Marco onCerrar={() => { setAbierto(null); localStorage.removeItem(RUTA_GUARDADA); }} onAbrir={(a) => void abrir(async () => a, `Abriendo ${a.nombre}…`)} />
       </ProveedorDatos>
     );
   }
   return <Bienvenida abrir={abrir} cargando={cargando} error={error} />;
 }
 
-// ------------------------------------------------------------------ elegir el Excel
+// ------------------------------------------------------------------ elegir la base de datos
 
-function Bienvenida({ abrir, cargando, error }: { abrir: (c: () => Promise<Almacen>, e: string) => Promise<void>; cargando: string | null; error: string | null }) {
+type Abrir = (c: () => Promise<Almacen | null>, e: string) => Promise<void>;
+
+function Bienvenida({ abrir, cargando, error }: { abrir: Abrir; cargando: string | null; error: string | null }) {
   const [ultimo, setUltimo] = useState<string | null>(null);
   useEffect(() => { if (!enEscritorio() && navegadorCompatible()) void ultimoManejador().then((h) => setUltimo(h?.name ?? null)); }, []);
 
   const elegir = async () => {
     if (enEscritorio()) {
       const { open } = await import('@tauri-apps/plugin-dialog');
-      const ruta = await open({ title: 'Elige el Excel de FCT (en tu carpeta de OneDrive)', filters: [{ name: 'Excel', extensions: ['xlsx'] }], multiple: false, directory: false });
-      if (typeof ruta === 'string') await abrir(() => almacenEscritorio(ruta), 'Abriendo el Excel…');
+      const ruta = await open({ title: 'Elige el Excel de FCT o la base de datos (en tu carpeta de OneDrive si se comparte)', filters: [{ name: 'Excel o SQLite', extensions: EXTENSIONES }], multiple: false, directory: false });
+      if (typeof ruta === 'string') await abrir(() => almacenEscritorio(ruta), 'Abriendo…');
       return;
     }
-    const [h] = await (window as any).showOpenFilePicker({ types: [{ description: 'Excel', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }], excludeAcceptAllOption: true });
+    const [h] = await (window as any).showOpenFilePicker({ types: [{ description: 'Excel o SQLite', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'], 'application/vnd.sqlite3': ['.sqlite', '.sqlite3', '.db'] } }], excludeAcceptAllOption: true });
     if (!(await pedirPermiso(h))) throw new Error('Sin permiso para guardar en el fichero.');
     await recordarManejador(h);
-    await abrir(() => almacenNavegador(h), 'Abriendo el Excel…');
+    await abrir(() => almacenNavegador(h), 'Abriendo…');
   };
   const reabrir = async () => {
     const h = await ultimoManejador();
@@ -80,33 +89,47 @@ function Bienvenida({ abrir, cargando, error }: { abrir: (c: () => Promise<Almac
   const puedeElegir = enEscritorio() || navegadorCompatible();
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-papel p-4">
-      <div className="card w-full max-w-xl p-8 shadow-sm">
-        <div className="mb-6 flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-xl bg-blue-600 text-white"><GraduationCap size={24} aria-hidden /></span>
+    <main className="bienvenida flex min-h-screen items-center justify-center p-4">
+      <div className="card w-full max-w-2xl overflow-hidden shadow-xl">
+        <div className="pizarra flex items-center gap-3 px-8 py-6">
+          <span className="flex size-12 items-center justify-center rounded-xl bg-blue-600 text-white"><GraduationCap size={26} aria-hidden /></span>
           <div>
-            <h1 className="h1">App FCT</h1>
-            <p className="text-sm text-slate-600">Seguimiento de la formación en empresa · Florida Alzira</p>
+            <h1 className="text-2xl font-bold tracking-tight text-white">App FCT</h1>
+            <p className="seccion text-sm">Seguimiento de la formación en empresa · Florida Alzira</p>
           </div>
         </div>
-        <p className="mb-5 text-[15px] text-slate-700">
-          Elige el Excel compartido de FCT. Si lo tienes en <strong>OneDrive o SharePoint sincronizado</strong>, ábrelo desde esa carpeta:
-          los cambios llegan a los demás profesores y los suyos a ti. La app no guarda datos en ningún otro sitio.
-        </p>
-        <div className="flex flex-col gap-2">
-          {ultimo && <button className="btn btn-primary justify-start py-2.5" onClick={() => void reabrir()} disabled={!!cargando}><FileSpreadsheet size={18} aria-hidden /> Volver a abrir {ultimo}</button>}
-          {puedeElegir
-            ? <button className={`btn ${ultimo ? '' : 'btn-primary'} justify-start py-2.5`} onClick={() => void elegir().catch(() => {})} disabled={!!cargando}><FolderOpen size={18} aria-hidden /> Abrir el Excel de FCT…</button>
-            : <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Este navegador no puede guardar en ficheros. Usa la app de escritorio, Microsoft Edge o Google Chrome.</p>}
-          <button className="btn btn-ghost justify-start py-2.5" onClick={() => void abrir(almacenDemo, 'Preparando la demostración…')} disabled={!!cargando}>
-            <LayoutDashboard size={18} aria-hidden /> Probar con datos inventados
-          </button>
+        <div className="p-8">
+          <p className="mb-5 text-[15px] text-slate-700">
+            Abre la base de datos del departamento. Si está en <strong>OneDrive o SharePoint sincronizado</strong>, ábrela desde esa carpeta:
+            tus cambios llegan a los demás profesores y los suyos a ti. La app no guarda datos en ningún otro sitio.
+          </p>
+          <div className="mb-5 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-lg border border-slate-200 p-3">
+              <p className="flex items-center gap-2 text-sm font-bold text-slate-800"><FileSpreadsheet size={17} className="text-emerald-700" aria-hidden /> Excel compartido (.xlsx)</p>
+              <p className="mt-1 text-xs text-slate-600">El de siempre. Se puede seguir abriendo y editando en Excel; la app conserva fórmulas, casillas y comentarios.</p>
+            </div>
+            <div className="rounded-lg border border-slate-200 p-3">
+              <p className="flex items-center gap-2 text-sm font-bold text-slate-800"><Database size={17} className="text-blue-700" aria-hidden /> Base de datos SQLite (.sqlite)</p>
+              <p className="mt-1 text-xs text-slate-600">Más rápida y robusta. Se crea desde el Excel en Ajustes y también se puede compartir en OneDrive.</p>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            {ultimo && <button className="btn btn-primary justify-start py-2.5" onClick={() => void reabrir()} disabled={!!cargando}><FileSpreadsheet size={18} aria-hidden /> Volver a abrir {ultimo}</button>}
+            {puedeElegir
+              ? <button className={`btn ${ultimo ? '' : 'btn-primary'} justify-start py-2.5`} onClick={() => void elegir().catch(() => {})} disabled={!!cargando}><FolderOpen size={18} aria-hidden /> Abrir el Excel o la base de datos…</button>
+              : <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Este navegador no puede guardar en ficheros. Usa la app de escritorio, Microsoft Edge o Google Chrome.</p>}
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-slate-600">Probar con datos inventados:</span>
+              <button className="btn btn-ghost btn-sm" onClick={() => void abrir(() => almacenDemo('excel'), 'Preparando la demostración…')} disabled={!!cargando}><FileSpreadsheet size={15} aria-hidden /> En Excel</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => void abrir(() => almacenDemo('sqlite'), 'Preparando la demostración…')} disabled={!!cargando}><Database size={15} aria-hidden /> En SQLite</button>
+            </div>
+          </div>
+          <div className="mt-4 min-h-6" aria-live="polite">
+            {cargando && <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 size={16} className="animate-spin" aria-hidden /> {cargando}</p>}
+            {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          </div>
+          <p className="mt-6 border-t border-slate-200 pt-4 text-xs text-slate-500">v{VERSION} · © 2026 Ginés López Arribas</p>
         </div>
-        <div className="mt-4 min-h-6" aria-live="polite">
-          {cargando && <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 size={16} className="animate-spin" aria-hidden /> {cargando}</p>}
-          {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-        </div>
-        <p className="mt-6 border-t border-slate-200 pt-4 text-xs text-slate-500">v{VERSION} · © 2026 Ginés López Arribas</p>
       </div>
     </main>
   );
@@ -134,17 +157,35 @@ function useRuta(): [IdPantalla, string | null] {
   return r;
 }
 
-function Marco({ onCerrar }: { onCerrar: () => void }) {
+function Marco({ onCerrar, onAbrir }: { onCerrar: () => void; onAbrir: (a: Almacen) => void }) {
   const [pantalla, param] = useRuta();
   const { almacen, datos } = useApp();
+  const { empresas } = useDerivados();
+  const [buscar, setBuscar] = useState(false);
+  const urgentes = useMemo(() => todosLosAvisos(datos).filter((a) => a.nivel === 'urgente').length, [datos]);
+  const insignias: Partial<Record<IdPantalla, ReactNode>> = {
+    panel: <Insignia n={urgentes} tono="peligro" etiqueta="avisos urgentes" />,
+    empresas: <Insignia n={empresas.filter((e) => e.hablar).length} tono="aviso" etiqueta="empresas con las que hablar" />,
+    alumnado: <Insignia n={datos.alumnos.filter((a) => !a.empresa).length} etiqueta="sin empresa" />,
+  };
+  // Ctrl+K o «/» abren la búsqueda desde cualquier pantalla
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      const escribiendo = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName ?? '');
+      if ((e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !escribiendo)) { e.preventDefault(); setBuscar(true); }
+    };
+    window.addEventListener('keydown', f);
+    return () => window.removeEventListener('keydown', f);
+  }, []);
   let contenido: ReactNode;
   switch (pantalla) {
     case 'empresas': contenido = <Empresas abrir={param} />; break;
     case 'alumnado': contenido = <Alumnado abrir={param} />; break;
     case 'reparto': contenido = <Reparto />; break;
-    case 'ajustes': contenido = <Ajustes onCerrar={onCerrar} />; break;
+    case 'ajustes': contenido = <Ajustes onCerrar={onCerrar} onAbrir={onAbrir} />; break;
     default: contenido = <Panel />;
   }
+  const IconoFichero = datos.formato === 'sqlite' ? Database : FileSpreadsheet;
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <nav aria-label="Secciones" className="pizarra flex shrink-0 flex-col md:sticky md:top-0 md:h-screen md:w-60">
@@ -152,26 +193,32 @@ function Marco({ onCerrar }: { onCerrar: () => void }) {
           <span className="flex size-8 items-center justify-center rounded-lg bg-blue-600 text-white"><GraduationCap size={18} aria-hidden /></span>
           <div className="leading-tight"><div className="font-bold text-white">App FCT</div><div className="seccion text-xs">Curso {datos.cursoEscolar}</div></div>
         </div>
+        <div className="px-2 pb-2">
+          <button className="buscar flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm" onClick={() => setBuscar(true)} aria-keyshortcuts="Control+K">
+            <Search size={16} aria-hidden /> <span className="flex-1 text-left">Buscar</span><kbd className="hidden rounded border border-white/15 px-1.5 text-[11px] md:inline">Ctrl K</kbd>
+          </button>
+        </div>
         <ul className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:overflow-visible">
           {PANTALLAS.map(({ id, label, icono: I }) => (
             <li key={id}>
               <a href={`#/${id}`} aria-current={pantalla === id ? 'page' : undefined}
                 className={`nav-item flex items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-2 text-sm font-semibold ${pantalla === id ? 'activo' : ''}`}>
-                <I size={17} aria-hidden /> {label}
+                <I size={17} aria-hidden /> {label}{insignias[id]}
               </a>
             </li>
           ))}
         </ul>
         <div className="mt-auto hidden space-y-2 px-4 py-4 text-xs md:block">
-          <div className="seccion truncate" title={almacen.ruta ?? almacen.nombre}><FileSpreadsheet size={13} className="mr-1 inline" aria-hidden />{almacen.nombre}</div>
+          <div className="seccion truncate" title={almacen.ruta ?? almacen.nombre}><IconoFichero size={13} className="mr-1 inline" aria-hidden />{almacen.nombre}</div>
           <EstadoGuardado />
           <Actualizaciones />
           <div className="seccion">v{VERSION} · © Ginés López Arribas</div>
         </div>
       </nav>
+      {buscar && <Buscador onClose={() => setBuscar(false)} />}
       <div className="min-w-0 flex-1">
         <Avisos />
-        <main className="mx-auto w-full max-w-[1500px] px-4 py-6 md:px-8">{contenido}</main>
+        <main className="mx-auto w-full max-w-[1500px] px-4 py-6 md:px-8"><Suspense fallback={<Loading />}>{contenido}</Suspense></main>
       </div>
     </div>
   );
@@ -182,7 +229,7 @@ function EstadoGuardado() {
   const [, tic] = useState(0);
   useEffect(() => { const t = setInterval(() => tic((n) => n + 1), 15_000); return () => clearInterval(t); }, []);
   if (guardado.fase === 'guardando' || guardado.fase === 'pendiente')
-    return <div className="flex items-center gap-1.5 text-amber-200" role="status"><Loader2 size={13} className="animate-spin" aria-hidden /> Guardando en el Excel…</div>;
+    return <div className="flex items-center gap-1.5 text-amber-200" role="status"><Loader2 size={13} className="animate-spin" aria-hidden /> Guardando…</div>;
   if (guardado.fase === 'error')
     return <div className="text-red-300" role="alert"><CircleAlert size={13} className="mr-1 inline" aria-hidden />Sin guardar. <button className="underline" onClick={reintentar}>Reintentar</button></div>;
   const s = Math.round((Date.now() - guardado.cuando) / 1000);

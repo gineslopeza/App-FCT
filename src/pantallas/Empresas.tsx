@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Mail, MapPin, MessageSquarePlus, Phone, Plus, Search } from 'lucide-react';
+import { Armchair, Building2, CalendarClock, Mail, MapPin, MessageSquarePlus, Phone, Plus, Search, Sparkles, Users } from 'lucide-react';
 import { useApp, usePreferencias } from '../datos/estado';
 import { fechaCorta, fechaNum, opEmpresa, useDerivados, type EmpresaVista } from '../datos/derivados';
 import { ESTADOS_EMPRESA, nombreLista } from '../datos/modelo';
 import { hoyISO } from '../datos/avisos';
-import { ChipEstado, Empty, Field, Kpi, Modal, PageHeader, PanelLateral, Seccion } from '../componentes/ui';
+import { Barra, ChipEstado, Empty, Field, Kpi, Modal, PageHeader, PanelLateral, Seccion } from '../componentes/ui';
 import { ir } from '../App';
 
 type Filtro = 'todas' | 'hablar' | 'libres' | 'asignadas' | 'nuevas';
@@ -27,10 +27,12 @@ export default function Empresas({ abrir }: { abrir: string | null }) {
     asignadas: empresas.filter((e) => e.asignados > 0).length,
     nuevas: empresas.filter((e) => !e.cursosColaborados).length,
   };
+  const plazasLibres = empresas.reduce((t, e) => t + (e.estado !== 'No disponible' && e.libres && e.libres > 0 ? e.libres : 0), 0);
+  const texto = q.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const lista = empresas
     .filter((e) => filtro === 'todas' || (filtro === 'hablar' && e.hablar) || (filtro === 'libres' && (e.libres ?? 0) > 0 && e.estado !== 'No disponible') || (filtro === 'asignadas' && e.asignados > 0) || (filtro === 'nuevas' && !e.cursosColaborados))
     .filter((e) => !ciclo || e.ciclos.toUpperCase().includes(ciclo))
-    .filter((e) => !q || [e.nombre, e.localidad, e.sector, e.contacto, e.responsable].join(' ').toLowerCase().includes(q.toLowerCase()))
+    .filter((e) => !texto || [e.nombre, e.localidad, e.sector, e.contacto, e.responsable].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(texto))
     .sort((a, b) => (filtro === 'hablar' ? (a.fechaProxima ?? '9').localeCompare(b.fechaProxima ?? '9') : 0) || a.nombre.localeCompare(b.nombre, 'es'));
 
   return (
@@ -39,16 +41,16 @@ export default function Empresas({ abrir }: { abrir: string | null }) {
         Cartera de empresas del centro: plazas de este curso, con cuáles hay que hablar y con quién han colaborado otros años.
       </PageHeader>
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-5">
-        <Kpi valor={n.todas} texto="empresas" onClick={() => setFiltro('todas')} activo={filtro === 'todas'} />
-        <Kpi valor={n.hablar} texto="hay que hablar con ellas" tono={n.hablar ? 'aviso' : 'ok'} onClick={() => setFiltro('hablar')} activo={filtro === 'hablar'} />
-        <Kpi valor={n.libres} texto="con plazas libres" onClick={() => setFiltro('libres')} activo={filtro === 'libres'} />
-        <Kpi valor={n.asignadas} texto="con alumnado este curso" onClick={() => setFiltro('asignadas')} activo={filtro === 'asignadas'} />
-        <Kpi valor={n.nuevas} texto="sin colaboraciones anteriores" onClick={() => setFiltro('nuevas')} activo={filtro === 'nuevas'} />
+        <Kpi icono={Building2} valor={n.todas} texto="empresas" onClick={() => setFiltro('todas')} activo={filtro === 'todas'} />
+        <Kpi icono={CalendarClock} valor={n.hablar} texto="hay que hablar con ellas" tono={n.hablar ? 'aviso' : 'ok'} onClick={() => setFiltro('hablar')} activo={filtro === 'hablar'} />
+        <Kpi icono={Armchair} valor={n.libres} texto="con plazas libres" detalle={`${plazasLibres} plazas en total`} onClick={() => setFiltro('libres')} activo={filtro === 'libres'} />
+        <Kpi icono={Users} valor={n.asignadas} texto="con alumnado este curso" onClick={() => setFiltro('asignadas')} activo={filtro === 'asignadas'} />
+        <Kpi icono={Sparkles} valor={n.nuevas} texto="sin colaboraciones anteriores" onClick={() => setFiltro('nuevas')} activo={filtro === 'nuevas'} />
       </div>
 
       {sinFicha.length > 0 && (
         <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          Hay alumnado con empresas que no están en la hoja EMPRESAS: {sinFicha.map((s, i) => (
+          Hay alumnado con empresas que no están en la cartera: {sinFicha.map((s, i) => (
             <span key={s}>{i > 0 && ', '}<button className="font-semibold underline" onClick={() => setNueva(s)}>{s}</button></span>
           ))}. Pulsa en una para darla de alta.
         </div>
@@ -59,7 +61,7 @@ export default function Empresas({ abrir }: { abrir: string | null }) {
           <label className="relative min-w-56 flex-1">
             <span className="sr-only">Buscar empresa</span>
             <Search size={16} className="pointer-events-none absolute top-2 left-2.5 text-slate-400" aria-hidden />
-            <input className="input pl-8" placeholder="Buscar por nombre, localidad, sector, contacto…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="input pl-8" type="search" placeholder="Nombre, localidad, sector o contacto" value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
           <label className="flex items-center gap-2 text-sm"><span className="font-semibold text-slate-600">Ciclo</span>
             <select className="input w-auto" value={ciclo} onChange={(e) => setCiclo(e.target.value)}><option value="">Todos</option>{ciclos.map((c) => <option key={c}>{c}</option>)}</select>
@@ -81,6 +83,7 @@ export default function Empresas({ abrir }: { abrir: string | null }) {
                     <td className="text-right whitespace-nowrap">
                       <span className={e.libres !== null && e.libres < 0 ? 'font-bold text-red-700' : 'font-semibold'}>{e.asignados}</span>
                       <span className="text-slate-500"> / {e.plazas ?? '—'}</span>
+                      {e.plazas ? <Barra valor={e.asignados} total={e.plazas} etiqueta={`Plazas ocupadas en ${e.nombre}`} tono={e.asignados > e.plazas ? 'peligro' : e.asignados === e.plazas ? 'ok' : undefined} className="mt-1 ml-auto max-w-24" alto="h-1" /> : null}
                     </td>
                     <td className="hidden md:table-cell">{e.ciclos || <span className="text-slate-400">—</span>}</td>
                     <td className="hidden lg:table-cell">{e.proximaAccion ? <span>{e.proximaAccion}{e.fechaProxima && <span className={`ml-1 text-xs ${e.fechaProxima <= hoyISO() ? 'font-bold text-red-700' : 'text-slate-500'}`}>{fechaCorta(e.fechaProxima)}</span>}</span> : <span className="text-slate-400">—</span>}</td>
@@ -181,7 +184,7 @@ function FichaEmpresa({ e, onClose, historico }: { e: EmpresaVista; onClose: () 
           {e.direccion && <><dt className="text-slate-500">Dirección</dt><dd><MapPin size={13} className="mr-1 inline" aria-hidden />{e.direccion}</dd></>}
           {e.cif && <><dt className="text-slate-500">CIF</dt><dd>{e.cif}</dd></>}
         </dl>
-        {!e.contacto && !e.telefono && !e.email && <p className="muted">Sin datos de contacto en el Excel.</p>}
+        {!e.contacto && !e.telefono && !e.email && <p className="muted">Sin datos de contacto.</p>}
       </Seccion>
     </PanelLateral>
   );
@@ -217,7 +220,7 @@ function NuevaEmpresa({ nombre, onClose }: { nombre: string; onClose: () => void
         <Field label="Plazas este curso"><input name="plazas" type="number" min={0} className="input" /></Field>
         <Field label="Estado"><select name="estado" className="input" defaultValue="Contactar">{ESTADOS_EMPRESA.map((s) => <option key={s}>{s}</option>)}</select></Field>
         {error && <p role="alert" className="col-span-2 text-sm text-red-700">{error}</p>}
-        <div className="col-span-2 flex justify-end gap-2 pt-2"><button type="button" className="btn" onClick={onClose}>Cancelar</button><button className="btn btn-primary">Añadir al Excel</button></div>
+        <div className="col-span-2 flex justify-end gap-2 pt-2"><button type="button" className="btn" onClick={onClose}>Cancelar</button><button className="btn btn-primary">Añadir empresa</button></div>
       </form>
     </Modal>
   );

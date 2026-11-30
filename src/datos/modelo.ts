@@ -59,6 +59,14 @@ export const PASOS: Paso[] = [
   { clave: 'laboral', label: 'Comunicado a departamento de prácticas / laboral', corto: 'Laboral', fase: 'cierre' },
 ];
 
+/** Fases de la tramitación, en orden. */
+export const FASES: { id: Paso['fase']; titulo: string }[] = [
+  { id: 'datos', titulo: 'Datos del alumno' },
+  { id: 'empresa', titulo: 'Empresa y convenio' },
+  { id: 'formacion', titulo: 'Formación en SAO' },
+  { id: 'cierre', titulo: 'Cierre' },
+];
+
 const CAB_ALUMNO: Record<string, string> = {
   'NOMBRE': 'nombre', 'APELLIDO 1': 'apellido1', 'APE1': 'apellido1', 'PRIMER APELLIDO': 'apellido1', 'APELLIDO 2': 'apellido2', 'APE2': 'apellido2',
   'GRUPO': 'grupo', 'NIA': 'nia', 'NIF NIE': 'nif', 'NIF': 'nif', 'NUSS': 'nuss', 'SEXO': 'sexo', 'FECHA NACIMIENTO': 'fechaNacimiento',

@@ -4,7 +4,7 @@ import { useApp } from '../datos/estado';
 import { opAlumno } from '../datos/derivados';
 import { calcularReparto, proponerTutores, type GrupoReparto, type ProfesorCurso } from '../datos/reparto';
 import { nombreLista } from '../datos/modelo';
-import { Empty, Modal, PageHeader } from '../componentes/ui';
+import { Barra, Empty, Modal, PageHeader } from '../componentes/ui';
 
 const pct = (x: number) => `${(x * 100).toLocaleString('es-ES', { maximumFractionDigits: 1 })} %`;
 const dec = (x: number) => x.toLocaleString('es-ES', { maximumFractionDigits: 2 });
@@ -26,7 +26,7 @@ export default function Reparto() {
   return (
     <>
       <PageHeader title="Reparto de tutorías">
-        Cuántos alumnos de FE tutoriza cada profesor según las horas que da en cada curso. Los cambios se guardan en la hoja «{datos.hojaReparto}».
+        Cuántos alumnos de FE tutoriza cada profesor según las horas que da en cada curso. {datos.formato === 'excel' ? `Los cambios se guardan en la hoja «${datos.hojaReparto}».` : 'Los cambios se guardan en la base de datos.'}
       </PageHeader>
 
       <details className="card mb-5 p-4 text-sm text-slate-700">
@@ -37,7 +37,7 @@ export default function Reparto() {
           <li><strong>Cuota exacta</strong> = alumnos a repartir × horas ponderadas ÷ total de horas ponderadas del curso.</li>
           <li>Cada profesor recibe la parte entera de su cuota; los alumnos que sobran van a quien tiene el resto más grande (si empatan, a quien tiene más horas). Así la suma coincide siempre con el total.</li>
           <li>El <strong>ajuste</strong> suma o resta alumnos a mano (por ejemplo, +1 a uno y −1 a otro). Si la suma deja de cuadrar, aparece un aviso.</li>
-          <li>Se reparten los alumnos que hay en la hoja del curso (se cuentan los nombres). «Previstos» es solo informativo.</li>
+          <li>Se reparten los alumnos que hay en el curso (se cuentan los nombres). «Previstos» es solo informativo.</li>
         </ol>
       </details>
 
@@ -55,7 +55,7 @@ export default function Reparto() {
         <h2 id="t-resumen" className="h2 mb-3">Resumen por profesor</h2>
         <div className="card overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th>Profesor</th><th className="text-right">Horas/semana</th><th className="text-right">Le tocan</th><th className="text-right">Asignados</th><th className="text-right">Pendientes</th><th className="hidden md:table-cell">Por curso</th></tr></thead>
+            <thead><tr><th>Profesor</th><th className="text-right">Horas/semana</th><th className="text-right">Le tocan</th><th className="text-right">Asignados</th><th className="text-right">Pendientes</th><th className="hidden w-40 sm:table-cell">Avance</th><th className="hidden md:table-cell">Por curso</th></tr></thead>
             <tbody>
               {r.profesores.map((p) => (
                 <tr key={p.profesor}>
@@ -64,11 +64,12 @@ export default function Reparto() {
                   <td className="text-right font-semibold">{p.total}</td>
                   <td className="text-right">{p.asignados}</td>
                   <td className={`text-right font-semibold ${p.total - p.asignados > 0 ? 'text-amber-700' : p.total - p.asignados < 0 ? 'text-red-700' : 'text-emerald-700'}`}>{p.total - p.asignados}</td>
+                  <td className="hidden sm:table-cell"><Barra valor={p.asignados} total={p.total} etiqueta={`Alumnado asignado a ${p.profesor}`} tono={p.asignados > p.total ? 'peligro' : p.asignados === p.total && p.total ? 'ok' : undefined} /></td>
                   <td className="hidden md:table-cell"><span className="flex flex-wrap gap-1">{p.cursos.filter((c) => c.total || c.asignados).map((c) => <span key={c.curso} className="chip">{c.curso}: {c.asignados}/{c.total}</span>)}</span></td>
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr className="font-bold"><td className="px-2 py-2">Total</td><td className="px-2 text-right">{dec(r.profesores.reduce((a, p) => a + p.horas, 0))}</td><td className="px-2 text-right">{r.profesores.reduce((a, p) => a + p.total, 0)}</td><td className="px-2 text-right">{r.profesores.reduce((a, p) => a + p.asignados, 0)}</td><td /><td className="hidden md:table-cell" /></tr></tfoot>
+            <tfoot><tr className="font-bold"><td className="px-2 py-2">Total</td><td className="px-2 text-right">{dec(r.profesores.reduce((a, p) => a + p.horas, 0))}</td><td className="px-2 text-right">{r.profesores.reduce((a, p) => a + p.total, 0)}</td><td className="px-2 text-right">{r.profesores.reduce((a, p) => a + p.asignados, 0)}</td><td /><td className="hidden sm:table-cell" /><td className="hidden md:table-cell" /></tr></tfoot>
           </table>
         </div>
       </section>
@@ -79,11 +80,12 @@ export default function Reparto() {
 }
 
 function TablaCurso({ g, onProponer }: { g: GrupoReparto; onProponer: () => void }) {
+  const { datos } = useApp();
   return (
     <section className="card" aria-label={`Reparto de ${g.curso}`}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4">
         <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-          <div><dt className="inline text-slate-600">En la hoja: </dt><dd className="inline font-semibold">{g.enHoja}</dd></div>
+          <div><dt className="inline text-slate-600">Alumnos del curso: </dt><dd className="inline font-semibold">{g.enHoja}</dd></div>
           <div><dt className="inline text-slate-600">Previstos: </dt><dd className="inline font-semibold">{g.previstos ?? '—'}</dd></div>
           <div><dt className="inline text-slate-600">A repartir: </dt><dd className="inline font-semibold">{g.aRepartir}</dd></div>
           <div><dt className="inline text-slate-600">Sin tutor: </dt><dd className={`inline font-semibold ${g.sinTutor ? 'text-amber-700' : ''}`}>{g.sinTutor}</dd></div>
@@ -104,7 +106,7 @@ function TablaCurso({ g, onProponer }: { g: GrupoReparto; onProponer: () => void
             <tbody>{g.profesores.map((p) => <FilaProfesor key={p.profesor} g={g} p={p} />)}</tbody>
           </table>
         </div>
-      ) : <div className="p-4"><Empty>No hay profesores con horas en {g.curso}. Añádelos en la tabla REPARTO del Excel.</Empty></div>}
+      ) : <div className="p-4"><Empty>No hay profesores con horas en {g.curso}. {datos.formato === 'excel' ? 'Añádelos en la tabla REPARTO del Excel.' : 'Añádelos en la tabla «reparto» de la base de datos.'}</Empty></div>}
     </section>
   );
 }
@@ -147,7 +149,7 @@ function Propuesta({ g, onClose }: { g: GrupoReparto; onClose: () => void }) {
   };
   return (
     <Modal title={`Proponer tutores en ${g.curso}`} onClose={onClose} wide>
-      <p className="mb-3 text-sm text-slate-600">Cada alumno sin tutor va al profesor al que le quedan más plazas en este curso. Puedes cambiar cualquier propuesta antes de aplicarla; el Excel se actualiza al pulsar «Asignar».</p>
+      <p className="mb-3 text-sm text-slate-600">Cada alumno sin tutor va al profesor al que le quedan más plazas en este curso. Puedes cambiar cualquier propuesta antes de aplicarla; se guarda al pulsar «Asignar».</p>
       {propuesta.length ? (
         <table className="tbl mb-4">
           <thead><tr><th>Alumno</th><th>Tutor propuesto</th></tr></thead>

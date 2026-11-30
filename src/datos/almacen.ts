@@ -6,6 +6,10 @@
  *  - Demostración: datos inventados, solo en memoria (en Excel o en SQLite).
  */
 
+import { abrirLibro } from './xlsx';
+import { leerDatos } from './modelo';
+import { crearSqlite, iniciarSqlite } from './sqlite';
+
 export type Version = { mtime: number; size: number };
 export type EstadoFichero = { abiertoPor: string | null; copiasConflicto: string[] };
 export interface Almacen {
@@ -123,7 +127,6 @@ export async function almacenDemo(formato: 'excel' | 'sqlite' = 'excel'): Promis
   if (!r.ok) throw new Error('No se encuentra el Excel de demostración.');
   let bytes: Uint8Array = new Uint8Array(await r.arrayBuffer());
   if (formato === 'sqlite') {
-    const [{ abrirLibro }, { leerDatos }, { iniciarSqlite, crearSqlite }] = await Promise.all([import('./xlsx'), import('./modelo'), import('./sqlite')]);
     await iniciarSqlite();
     bytes = crearSqlite(leerDatos(abrirLibro(bytes)));
   }

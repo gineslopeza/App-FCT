@@ -1,19 +1,18 @@
 import { useMemo, useState } from 'react';
-import { Check, Search, UserPlus, UserRound } from 'lucide-react';
+import { Check, Columns3, List, Search, UserPlus, UserRound } from 'lucide-react';
 import { useApp, usePreferencias } from '../datos/estado';
 import { fechaCorta, opAlumno, useDerivados } from '../datos/derivados';
-import { PASOS, claveAlumno, nombreCompleto, nombreLista, partirNombres, type Alumno, type Paso } from '../datos/modelo';
+import { FASES, PASOS, claveAlumno, nombreCompleto, nombreLista, partirNombres, type Alumno, type Paso } from '../datos/modelo';
 import { avisosAlumno, edadEn, fechaLarga, FIRMAS, hoyISO, progreso, sumarDias } from '../datos/avisos';
 import { Empty, Field, Modal, PageHeader, PanelLateral, Progreso, Seccion } from '../componentes/ui';
 import { ir } from '../App';
 
 type Filtro = 'todos' | 'sinEmpresa' | 'sinTutor' | 'avisos' | 'pendientes';
-const FASES: { id: Paso['fase']; titulo: string }[] = [
-  { id: 'datos', titulo: 'Datos del alumno' },
-  { id: 'empresa', titulo: 'Empresa y convenio' },
-  { id: 'formacion', titulo: 'Formación en SAO' },
-  { id: 'cierre', titulo: 'Cierre' },
-];
+type Vista = 'lista' | 'tablero';
+const VISTA = 'app-fct:vista-alumnado';
+const leerVista = (): Vista => { try { return localStorage.getItem(VISTA) === 'tablero' ? 'tablero' : 'lista'; } catch { return 'lista'; } };
+/** Fase en la que está el alumno: la del primer paso pendiente. */
+const faseActual = (a: Alumno): Paso['fase'] | 'hecho' => PASOS.find((p) => !a.pasos[p.clave])?.fase ?? 'hecho';
 
 export default function Alumnado({ abrir }: { abrir: string | null }) {
   const { datos, cambiar } = useApp();
@@ -26,27 +25,34 @@ export default function Alumnado({ abrir }: { abrir: string | null }) {
   const [pasoMasivo, setPasoMasivo] = useState(PASOS[0].clave);
   const [cursoVisto, setCursoVisto] = useState(cursoInicial);
   const [anadir, setAnadir] = useState(false);
+  const [vista, setVistaEstado] = useState<Vista>(leerVista);
+  const setVista = (v: Vista) => { setVistaEstado(v); try { localStorage.setItem(VISTA, v); } catch { /* sin almacenamiento */ } };
   if (cursoInicial && cursoInicial !== cursoVisto) { setCursoVisto(cursoInicial); setCurso(cursoInicial); }
 
   const ficha = abrir && !abrir.startsWith('curso:') ? datos.alumnos.find((a) => a.id === abrir) ?? null : null;
   const hoy = hoyISO();
   const esMio = (a: Alumno) => !!prefs.yo && a.tutor.toUpperCase() === prefs.yo.toUpperCase();
 
-  const delCurso = datos.alumnos.filter((a) => (curso === 'mios' ? esMio(a) : !curso || a.curso === curso));
+  // Los avisos de cada alumno se calculan una vez por cambio de datos (no en cada fila y cada filtro)
+  const avisosDe = useMemo(() => new Map(datos.alumnos.map((a) => [a.id, avisosAlumno(a, hoy).filter((x) => x.nivel !== 'info')])), [datos, hoy]);
+  const delCurso = useMemo(() => datos.alumnos.filter((a) => (curso === 'mios' ? esMio(a) : !curso || a.curso === curso)),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [datos, curso, prefs.yo]);
   const cuenta = {
     todos: delCurso.length,
     sinEmpresa: delCurso.filter((a) => !a.empresa).length,
     sinTutor: delCurso.filter((a) => !a.tutor).length,
-    avisos: delCurso.filter((a) => avisosAlumno(a, hoy).some((x) => x.nivel !== 'info')).length,
+    avisos: delCurso.filter((a) => avisosDe.get(a.id)!.length).length,
     pendientes: delCurso.filter((a) => !FIRMAS.every((f) => a.pasos[f])).length,
   };
+  const texto = q.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const lista = useMemo(() => delCurso
     .filter((a) => filtro === 'todos' || (filtro === 'sinEmpresa' && !a.empresa) || (filtro === 'sinTutor' && !a.tutor)
-      || (filtro === 'avisos' && avisosAlumno(a, hoy).some((x) => x.nivel !== 'info')) || (filtro === 'pendientes' && !FIRMAS.every((f) => a.pasos[f])))
-    .filter((a) => !q || [nombreCompleto(a), a.empresa, a.tutor, a.nia].join(' ').toLowerCase().includes(q.toLowerCase()))
+      || (filtro === 'avisos' && avisosDe.get(a.id)!.length > 0) || (filtro === 'pendientes' && !FIRMAS.every((f) => a.pasos[f])))
+    .filter((a) => !texto || [nombreCompleto(a), a.empresa, a.tutor, a.nia].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(texto))
     .sort((a, b) => a.curso.localeCompare(b.curso) || nombreLista(a).localeCompare(nombreLista(b), 'es')),
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  [datos, curso, filtro, q, prefs.yo]);
+  [delCurso, avisosDe, filtro, texto]);
+  const marcarSiguiente = (a: Alumno) => { const p = progreso(a).siguiente; if (p && a.cols['p:' + p.clave]) cambiar(opAlumno(a, 'p:' + p.clave, true)); };
 
   const todosMarcados = lista.length > 0 && lista.every((a) => marcados.has(a.id));
   const alternar = (id: string) => setMarcados((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -70,7 +76,7 @@ export default function Alumnado({ abrir }: { abrir: string | null }) {
         {([['todos', 'Todos'], ['avisos', 'Con avisos'], ['pendientes', 'Sin confirmar por las 4 partes'], ['sinEmpresa', 'Sin empresa'], ['sinTutor', 'Sin tutor']] as [Filtro, string][]).map(([id, t]) => (
           <button key={id} aria-pressed={filtro === id} onClick={() => setFiltro(id)}
             className={`chip px-3 py-1 text-sm ${filtro === id ? 'border-blue-600 bg-blue-50 text-blue-800' : 'hover:border-slate-300'}`}>
-            {t} <span className="text-slate-500 tabular-nums">{cuenta[id]}</span>
+            {t} <span className="text-slate-600 tabular-nums">{cuenta[id]}</span>
           </button>
         ))}
       </div>
@@ -80,8 +86,16 @@ export default function Alumnado({ abrir }: { abrir: string | null }) {
           <label className="relative min-w-56 flex-1">
             <span className="sr-only">Buscar alumno</span>
             <Search size={16} className="pointer-events-none absolute top-2 left-2.5 text-slate-400" aria-hidden />
-            <input className="input pl-8" placeholder="Buscar por nombre, empresa, tutor o NIA…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="input pl-8" type="search" placeholder="Nombre, empresa, tutor o NIA" value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
+          <div className="flex rounded-md border border-slate-300 p-0.5" role="radiogroup" aria-label="Vista">
+            {([['lista', 'Lista', List], ['tablero', 'Por fases', Columns3]] as const).map(([v, t, I]) => (
+              <button key={v} role="radio" aria-checked={vista === v} onClick={() => setVista(v)}
+                className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-sm font-semibold ${vista === v ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+                <I size={15} aria-hidden /> {t}
+              </button>
+            ))}
+          </div>
           {seleccion.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 rounded-md bg-blue-50 px-2 py-1 text-sm text-blue-900" role="group" aria-label="Acción para los seleccionados">
               <span className="font-semibold">{seleccion.length} seleccionados:</span>
@@ -95,17 +109,18 @@ export default function Alumnado({ abrir }: { abrir: string | null }) {
             </div>
           )}
         </div>
-        {lista.length ? (
+        {lista.length && vista === 'tablero' ? <Tablero lista={lista} avisosDe={avisosDe} onMarcar={marcarSiguiente} /> : lista.length ? (
           <div className="overflow-x-auto">
             <table className="tbl">
               <thead><tr>
                 <th className="w-8"><input type="checkbox" aria-label="Seleccionar todos" checked={todosMarcados} onChange={() => setMarcados(todosMarcados ? new Set() : new Set(lista.map((a) => a.id)))} /></th>
                 <th>Alumno</th><th className="hidden sm:table-cell">Empresa</th><th className="hidden md:table-cell">Tutor</th>
-                <th className="hidden lg:table-cell">Inicio</th><th className="min-w-44">Tramitación</th>
+                <th className="hidden lg:table-cell">Inicio</th><th className="min-w-44">Tramitación</th><th className="hidden xl:table-cell">Siguiente paso</th>
               </tr></thead>
               <tbody>
                 {lista.map((a) => {
-                  const av = avisosAlumno(a, hoy).filter((x) => x.nivel !== 'info');
+                  const av = avisosDe.get(a.id)!;
+                  const sig = progreso(a).siguiente;
                   const urg = av.some((x) => x.nivel === 'urgente');
                   return (
                     <tr key={a.id} className="fila-click" onClick={() => ir('alumnado', a.id)}>
@@ -113,12 +128,15 @@ export default function Alumnado({ abrir }: { abrir: string | null }) {
                       <td>
                         <a href={`#/alumnado/${encodeURIComponent(a.id)}`} className="font-semibold text-slate-900 hover:underline" onClick={(e) => e.stopPropagation()}>{nombreLista(a)}</a>
                         <span className="chip ml-2">{a.curso}</span>
-                        {av.length > 0 && <div className={`mt-0.5 text-xs font-semibold ${urg ? 'text-red-700' : 'text-amber-800'}`}>{av[0].texto.replace(nombreCompleto(a) + ': ', '').replace(nombreCompleto(a) + ' ', '')}</div>}
+                        {av.length > 0 && <div className={`mt-0.5 text-xs font-semibold ${urg ? 'text-red-700' : 'text-amber-800'}`}>{sinNombre(av[0].texto, a)}</div>}
                       </td>
                       <td className="hidden sm:table-cell">{a.empresa || <span className="text-amber-800">Sin empresa</span>}</td>
-                      <td className="hidden md:table-cell">{a.tutor || <span className="text-amber-800">Sin tutor</span>}</td>
+                      <td className="hidden whitespace-nowrap md:table-cell">{a.tutor || <span className="text-amber-800">Sin tutor</span>}</td>
                       <td className="hidden lg:table-cell whitespace-nowrap">{fechaCorta(a.fechaInicio) || '—'}</td>
                       <td><Puntos a={a} /></td>
+                      <td className="hidden xl:table-cell" onClick={(e) => e.stopPropagation()}>
+                        {sig ? <BotonSiguiente a={a} paso={sig} onMarcar={marcarSiguiente} /> : <span className="flex items-center gap-1 text-xs font-semibold text-emerald-700"><Check size={14} aria-hidden /> Todo hecho</span>}
+                      </td>
                     </tr>
                   );
                 })}
@@ -131,6 +149,54 @@ export default function Alumnado({ abrir }: { abrir: string | null }) {
       {ficha && <FichaAlumno a={ficha} onClose={() => ir('alumnado')} />}
       {anadir && <AnadirAlumnado curso={curso && curso !== 'mios' ? curso : ''} onClose={() => setAnadir(false)} />}
     </>
+  );
+}
+
+/** Texto del aviso sin el nombre del alumno (ya se ve en la fila), empezando en mayúscula. */
+const sinNombre = (t: string, a: Alumno) => { const x = t.replace(nombreCompleto(a) + ': ', '').replace(nombreCompleto(a) + ' ', ''); return x.charAt(0).toUpperCase() + x.slice(1); };
+
+/** Marca el siguiente paso pendiente con un clic. */
+function BotonSiguiente({ a, paso, onMarcar, ancho = 'max-w-52' }: { a: Alumno; paso: Paso; onMarcar: (a: Alumno) => void; ancho?: string }) {
+  return (
+    <button className={`group flex ${ancho} items-center gap-1.5 rounded-md border border-dashed border-slate-300 px-2 py-1 text-left text-xs text-slate-700 hover:border-blue-600 hover:bg-blue-50 hover:text-blue-800`}
+      onClick={() => onMarcar(a)} disabled={!a.cols['p:' + paso.clave]} aria-label={`Marcar como hecho: ${paso.label}, de ${nombreCompleto(a)}`} title="Marcar como hecho">
+      <span className="flex size-4 shrink-0 items-center justify-center rounded border border-slate-400 group-hover:border-blue-600"><Check size={11} className="opacity-0 group-hover:opacity-100" aria-hidden /></span>
+      <span className="truncate">{paso.label}</span>
+    </button>
+  );
+}
+
+/** Tablero: una columna por fase, con el alumnado en la fase de su primer paso pendiente. */
+function Tablero({ lista, avisosDe, onMarcar }: { lista: Alumno[]; avisosDe: Map<string, { nivel: string; texto: string }[]>; onMarcar: (a: Alumno) => void }) {
+  const columnas = [...FASES, { id: 'hecho' as const, titulo: 'Terminado' }];
+  return (
+    <div className="grid gap-3 p-3 md:grid-cols-3 xl:grid-cols-5">
+      {columnas.map((c) => {
+        const als = lista.filter((a) => faseActual(a) === c.id);
+        return (
+          <section key={c.id} className="flex min-w-0 flex-col rounded-lg bg-slate-50 p-2" aria-label={`${c.titulo}: ${als.length} alumnos`}>
+            <h3 className="mb-2 flex items-center justify-between px-1 text-xs font-bold tracking-wide text-slate-600 uppercase">{c.titulo}<span className="chip tabular-nums">{als.length}</span></h3>
+            <ul className="space-y-2">
+              {als.map((a) => {
+                const sig = progreso(a).siguiente;
+                const av = avisosDe.get(a.id) ?? [];
+                const urg = av.some((x) => x.nivel === 'urgente');
+                return (
+                  <li key={a.id} className={`rounded-lg border bg-white p-2.5 text-sm shadow-[0_1px_2px_rgb(15_23_42/0.05)] ${urg ? 'border-red-200' : av.length ? 'border-amber-200' : 'border-slate-200'}`}>
+                    <a href={`#/alumnado/${encodeURIComponent(a.id)}`} className="block font-semibold text-slate-900 hover:underline">{nombreLista(a)}</a>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-slate-600"><span className="chip">{a.curso}</span><span className="truncate">{a.empresa || 'Sin empresa'}</span></div>
+                    {av.length > 0 && <p className={`mt-1 text-xs font-semibold ${urg ? 'text-red-700' : 'text-amber-800'}`}>{sinNombre(av[0].texto, a)}</p>}
+                    <div className="mt-2 flex items-center gap-2"><Progreso valor={progreso(a).hechos} total={PASOS.length} etiqueta={`Tramitación de ${nombreCompleto(a)}`} /><span className="text-xs text-slate-600 tabular-nums">{progreso(a).hechos}/{PASOS.length}</span></div>
+                    {sig && <div className="mt-2"><BotonSiguiente a={a} paso={sig} onMarcar={onMarcar} ancho="w-full" /></div>}
+                  </li>
+                );
+              })}
+              {!als.length && <li className="px-1 py-3 text-center text-xs text-slate-500">Nadie en esta fase</li>}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
   );
 }
 
@@ -189,7 +255,7 @@ function FichaAlumno({ a, onClose }: { a: Alumno; onClose: () => void }) {
           {a.empresa && (
             <p className="col-span-2 -mt-1 text-xs text-slate-600">
               {emp ? <>Ficha: <a className="font-semibold text-blue-700 underline" href={`#/empresas/${encodeURIComponent(emp.id)}`}>{emp.nombre}</a> · {emp.asignados} alumnos / {emp.plazas ?? '—'} plazas</>
-                : <span className="text-amber-800">Esta empresa no está en la hoja EMPRESAS.</span>}
+                : <span className="text-amber-800">Esta empresa no está en la cartera de empresas.</span>}
             </p>
           )}
           <Field label="Tutor de FE">
@@ -252,7 +318,7 @@ function FichaAlumno({ a, onClose }: { a: Alumno; onClose: () => void }) {
           {a.fechaNacimiento && <><dt className="text-slate-600">Nacimiento</dt><dd>{fechaLarga(a.fechaNacimiento)}</dd></>}
           {a.email && <><dt className="text-slate-600">Correo</dt><dd><a className="text-blue-700 underline" href={`mailto:${a.email}`}>{a.email}</a></dd></>}
           {a.grupo && <><dt className="text-slate-600">Grupo</dt><dd>{a.grupo}</dd></>}
-          <dt className="text-slate-600">Hoja</dt><dd className="flex items-center gap-1"><UserRound size={13} aria-hidden /> {a.hoja}, fila {a.fila}</dd>
+          <dt className="text-slate-600">{datos.formato === 'excel' ? 'Hoja' : 'Registro'}</dt><dd className="flex items-center gap-1"><UserRound size={13} aria-hidden /> {datos.formato === 'excel' ? `${a.hoja}, fila ${a.fila}` : `n.º ${a.fila} de la base de datos`}</dd>
         </dl>
       </Seccion>
     </PanelLateral>
@@ -287,7 +353,7 @@ function AnadirAlumnado({ curso: inicial, onClose }: { curso: string; onClose: (
             {hojas.map(([h, x]) => <option key={h} value={h}>{x.curso} ({h})</option>)}
           </select>
         </Field>
-        <p className="-mt-2 text-xs text-slate-600">Ahora hay {actuales} alumnos en esta hoja. Los nuevos se añaden debajo, con sus casillas de tramitación.</p>
+        <p className="-mt-2 text-xs text-slate-600">Ahora hay {actuales} alumnos en este curso. Los nuevos se añaden al final, con los pasos de la tramitación sin marcar.</p>
         {filas === null ? (
           <>
             <Field label="Lista de alumnos (uno por línea)">
