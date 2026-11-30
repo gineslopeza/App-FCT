@@ -52,7 +52,7 @@ FCT_REAL=/ruta/al/excel.xlsx pnpm test   # prueba de lectura con un Excel real (
 2. Apunta los cambios en `CHANGELOG.md`, en «Sin publicar».
 3. Publica de una de estas dos formas:
    - **Run workflow** (recomendado): Actions → **Release** → *Run workflow*, con la versión `patch`, `minor`, `major` o una exacta (`0.2.0`). Si ya existe la etiqueta de esa versión (`0.1.0` o `v0.1.0`), compila esa etiqueta y añade el instalador a su release.
-   - **Crear la release a mano** en GitHub (Releases → *Draft a new release*): al pulsar *Publish release* se lanza el mismo workflow y sube el instalador a esa release. La versión de `package.json` en la etiqueta debe coincidir con la de la release.
+   - **Crear la release a mano** en GitHub (Releases → *Draft a new release*): al pulsar *Publish release* se lanza el mismo workflow y sube el instalador a esa release. Si la versión de la app no se había preparado, el workflow la prepara en `main` (package.json, Cargo.toml y CHANGELOG) y mueve la etiqueta a ese commit. La etiqueta debe ser `X.Y.Z` o `vX.Y.Z` y estar sobre `main`.
    - **Desde el equipo**: `pnpm release` (o `pnpm release minor`, o `pnpm release 0.2.0`), `git push --follow-tags` y después crear la release de esa etiqueta en GitHub.
 
    GitHub Actions comprueba, compila el instalador de Windows firmado y lo sube a la release con `latest.json`. Las apps instaladas se actualizan al abrirse.
