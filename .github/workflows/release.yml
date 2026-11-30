@@ -92,11 +92,13 @@ jobs:
           if [ -z "$PUBKEY" ]; then echo "::error::Falta el secreto TAURI_UPDATER_PUBKEY (ver README, «Publicar una versión»)."; exit 1; fi
           node -e "const f='src-tauri/tauri.conf.json',fs=require('fs');const c=JSON.parse(fs.readFileSync(f,'utf8'));c.plugins.updater.pubkey=process.env.PUBKEY.trim();fs.writeFileSync(f,JSON.stringify(c,null,2))"
       - name: Notas de la versión
+        id: notas
         shell: bash
         run: |
           VERSION="${TAG#v}"
           awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notas.md
           [ -s notas.md ] || echo "Versión $VERSION." > notas.md
+          { echo 'cuerpo<<FIN_NOTAS'; cat notas.md; echo 'FIN_NOTAS'; } >> "$GITHUB_OUTPUT"
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -105,7 +107,7 @@ jobs:
         with:
           tagName: ${{ env.TAG }}
           releaseName: App FCT ${{ env.TAG }}
-          releaseBodyPath: notas.md
+          releaseBody: ${{ steps.notas.outputs.cuerpo }}
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true
