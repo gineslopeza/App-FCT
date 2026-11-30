@@ -2,6 +2,17 @@
 
 ## [Sin publicar]
 
+### Más fácil de usar
+
+- «Mi día»: cada tutor ve solo lo suyo (su alumnado con el paso que le toca, sus plazos y las empresas que lleva). Es la pantalla de entrada cuando ha dicho quién es.
+- Los pasos de la tramitación usan su nombre completo y cada uno explica qué es y quién lo hace.
+- Cartas y correos ya rellenados para revisar y enviar: confirmar la FE en SAO, recordatorio y advertencia del registro en SAO (alumnado) y petición de confirmación a la empresa. La app no envía nada: abre el correo, copia el texto o lo imprime.
+- Historial de cambios en la ficha de cada alumno y empresa: quién cambió qué y cuándo. Se guarda en el propio fichero (hoja «HISTORIAL» del Excel, que la app crea la primera vez, o tabla `cambios` de SQLite).
+- Listados para imprimir, guardar en PDF o descargar para Excel: FE sin confirmar, alumnado sin empresa o sin tutor, tutores con su alumnado y empresas con las que hablar.
+- Menos color: «Sin empresa» y «Sin tutor» solo se resaltan si la FE empieza en menos de 45 días. En Empresas se explica qué son los asignados y las plazas, y el aviso dice cuántas plazas faltan.
+- Guía corta la primera vez que se abre la app, que se puede volver a ver desde Ajustes.
+- El panel general pasa a llamarse «Panel del centro».
+
 ### Base de datos: Excel o SQLite
 
 - La app abre el Excel compartido de siempre o una base de datos SQLite (.sqlite). Reconoce el formato por el contenido del fichero.

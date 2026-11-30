@@ -1,5 +1,5 @@
 import type { Database, SqlJsStatic, SqlValue } from 'sql.js';
-import { PASOS, claveAlumno, type Alumno, type Datos, type Empresa, type Operacion } from './modelo';
+import { PASOS, claveAlumno, type Alumno, type Datos, type Empresa, type Operacion, type Registro } from './modelo';
 
 /**
  * Base de datos SQLite (alternativa al Excel).
@@ -70,6 +70,8 @@ CREATE TABLE IF NOT EXISTS reparto (
   PRIMARY KEY (curso, profesor)
 );
 CREATE TABLE IF NOT EXISTS historico (curso_escolar TEXT NOT NULL, grupo TEXT NOT NULL, empresa TEXT NOT NULL, alumnos INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS cambios (id INTEGER PRIMARY KEY, fecha TEXT NOT NULL, profesor TEXT, tipo TEXT NOT NULL, clave TEXT NOT NULL, nombre TEXT, cambio TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS cambios_clave ON cambios(tipo, clave);
 `;
 
 // ------------------------------------------------------------------ utilidades
@@ -123,9 +125,12 @@ export function leerSqlite(db: Database): Datos {
     fila: Number(r.fila), curso: t(r.curso), profesor: t(r.profesor), codigo: t(r.codigo), horas: n(r.horas) ?? 0, peso: n(r.peso) ?? 1, ajuste: n(r.ajuste) ?? 0, cols: colsReparto,
   }));
   const historico = filas(db, 'SELECT curso_escolar, grupo, empresa, alumnos FROM historico').map((r) => ({ curso: t(r.curso_escolar), grupo: t(r.grupo), empresa: t(r.empresa), alumnos: n(r.alumnos) ?? 0 }));
+  const cambios: Registro[] = filas(db, 'SELECT fecha, profesor, tipo, clave, nombre, cambio FROM cambios ORDER BY id').map((r) => ({
+    fecha: t(r.fecha), quien: t(r.profesor), tipo: t(r.tipo) === 'empresa' ? 'empresa' : 'alumno', clave: t(r.clave), nombre: t(r.nombre), texto: t(r.cambio),
+  }));
   const hojasAlumnado = Object.fromEntries(cursos.map((c) => [c.hoja, { curso: c.codigo, filaCab: 0, cols: COL_ALUMNO }]));
   return {
-    formato: 'sqlite', cursos, alumnos, empresas, reparto, historico, hojaReparto: 'reparto', hojaEmpresas: 'empresas', colsEmpresas: COL_EMPRESA, filaCabEmpresas: 0,
+    formato: 'sqlite', cursos, alumnos, empresas, reparto, historico, cambios, hojaReparto: 'reparto', hojaEmpresas: 'empresas', colsEmpresas: COL_EMPRESA, filaCabEmpresas: 0,
     hojasAlumnado, cursoEscolar, avisosLectura: [],
   };
 }
@@ -171,6 +176,9 @@ export function aplicarSqlite(db: Database, ops: Operacion[]): { conflictos: str
         const clave = claveAlumno({ nombre, apellido1: op.datos.apellido1?.trim() ?? '', nia: op.datos.nia?.trim() ?? '' });
         if (buscarAlumno(db, curso, clave) !== undefined) { conflictos.push(`${nombre} ${op.datos.apellido1 ?? ''} ya está en ${curso}.`.replace(/\s+ya/, ' ya')); continue; }
         run('INSERT INTO alumnos (curso, nombre, apellido1, apellido2, nia) VALUES (?, ?, ?, ?, ?)', [curso, nombre, aSql(op.datos.apellido1?.trim()), aSql(op.datos.apellido2?.trim()), aSql(op.datos.nia?.trim())]);
+      } else if (op.tipo === 'registro') {
+        const r = op.r;
+        run('INSERT INTO cambios (fecha, profesor, tipo, clave, nombre, cambio) VALUES (?, ?, ?, ?, ?, ?)', [r.fecha, aSql(r.quien), r.tipo, r.clave, aSql(r.nombre), r.texto]);
       } else if (op.tipo === 'reparto') {
         db.run(`UPDATE reparto SET ${op.campo} = ? WHERE curso = ? AND profesor = ?`, [aSql(op.valor) ?? 0, op.curso, op.profesor]);
         const k = db.getRowsModified();
@@ -199,6 +207,7 @@ export function crearSqlite(d: Datos): Uint8Array {
     insE.free();
     d.reparto.forEach((r, i) => db.run('INSERT OR IGNORE INTO reparto VALUES (?, ?, ?, ?, ?, ?, ?)', [r.curso, r.profesor, r.codigo || null, r.horas, r.peso, r.ajuste, i]));
     for (const h of d.historico) db.run('INSERT INTO historico VALUES (?, ?, ?, ?)', [h.curso, h.grupo, h.empresa, h.alumnos]);
+    for (const r of d.cambios) db.run('INSERT INTO cambios (fecha, profesor, tipo, clave, nombre, cambio) VALUES (?, ?, ?, ?, ?, ?)', [r.fecha, aSql(r.quien), r.tipo, r.clave, aSql(r.nombre), r.texto]);
     db.exec('COMMIT');
     return db.export();
   } finally { db.close(); }

@@ -7,6 +7,9 @@ import { ESTADOS_EMPRESA, nombreLista } from '../datos/modelo';
 import { hoyISO } from '../datos/avisos';
 import { Barra, ChipEstado, Empty, Field, Modal, PageHeader, PanelLateral, Seccion } from '../componentes/ui';
 import { ir } from '../App';
+import { Historial } from '../componentes/Historial';
+import { Borradores } from '../componentes/Borradores';
+import { borradorEmpresa } from '../datos/plantillas';
 
 type Filtro = 'todas' | 'hablar' | 'libres' | 'asignadas' | 'nuevas';
 
@@ -50,6 +53,7 @@ export default function Empresas({ abrir }: { abrir: string | null }) {
         ))}
         {plazasLibres > 0 && <span className="self-center text-sm text-slate-600">{plazasLibres} {plazasLibres === 1 ? 'plaza libre' : 'plazas libres'} en total</span>}
       </div>
+      <p className="muted mb-4 max-w-3xl"><strong className="font-semibold text-slate-700">Asignados</strong> es el alumnado de este curso que tiene la empresa en su ficha. <strong className="font-semibold text-slate-700">Plazas</strong> son las que la empresa ofrece este curso. Si hay más asignados que plazas, sale en rojo: pide más plazas o cambia a alguien de empresa.</p>
 
       {sinFicha.length > 0 && (
         <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
@@ -73,7 +77,7 @@ export default function Empresas({ abrir }: { abrir: string | null }) {
         {lista.length ? (
           <div className="overflow-x-auto">
             <table className="tbl">
-              <thead><tr><th>Empresa</th><th>Estado</th><th className="text-right">Alumnos / plazas</th><th className="hidden md:table-cell">Ciclos</th><th className="hidden lg:table-cell">Próxima acción</th><th className="hidden lg:table-cell">Responsable</th><th className="hidden xl:table-cell">Colaboró</th></tr></thead>
+              <thead><tr><th>Empresa</th><th>Estado</th><th className="text-right" title="Alumnado de este curso con esta empresa, frente a las plazas que ofrece este curso">Asignados / plazas</th><th className="hidden md:table-cell">Ciclos</th><th className="hidden lg:table-cell">Próxima acción</th><th className="hidden lg:table-cell">Responsable</th><th className="hidden xl:table-cell">Colaboró</th></tr></thead>
               <tbody>
                 {lista.map((e) => (
                   <tr key={e.id} className="fila-click" onClick={() => ir('empresas', e.id)}>
@@ -119,10 +123,13 @@ function FichaEmpresa({ e, onClose, historico }: { e: EmpresaVista; onClose: () 
     cambiar([opEmpresa(e, 'ultimoContacto', hoy), opEmpresa(e, 'observaciones', e.observaciones ? `${e.observaciones}\n${linea}` : linea)]);
     setNota('');
   };
+  const [escribir, setEscribir] = useState(false);
   const historial = e.observaciones.split(/\n|\s\|\s/).map((s) => s.trim()).filter(Boolean).reverse();
 
   return (
-    <PanelLateral titulo={e.nombre} subtitulo={<span className="flex flex-wrap items-center gap-2"><ChipEstado estado={e.estado} />{[e.sector, e.localidad].filter(Boolean).join(', ')}</span>} onClose={onClose}>
+    <PanelLateral titulo={e.nombre} subtitulo={<span className="flex flex-wrap items-center gap-2"><ChipEstado estado={e.estado} />{[e.sector, e.localidad].filter(Boolean).join(', ')}</span>} onClose={onClose}
+      acciones={<button className="btn btn-sm" onClick={() => setEscribir(true)}><Mail size={15} aria-hidden /> Escribir a la empresa</button>}>
+      {escribir && <Borradores titulo={`Escribir a ${e.nombre}`} borradores={[borradorEmpresa(e, e.alumnos, prefs.yo)]} onClose={() => setEscribir(false)} />}
       {e.hablar && <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">Hay que hablar con ella: {e.hablar}</p>}
 
       <Seccion titulo="Seguimiento">
@@ -161,7 +168,7 @@ function FichaEmpresa({ e, onClose, historico }: { e: EmpresaVista; onClose: () 
         </div>
         <p className="mt-1 text-xs text-slate-500">Se añade a OBSERVACIONES con la fecha y tu nombre, y se actualiza «último contacto»{e.ultimoContacto && ` (ahora: ${fechaCorta(e.ultimoContacto)})`}.</p>
         {historial.length > 0 && (
-          <ol className="mt-3 space-y-1.5 border-l-2 border-slate-200 pl-3 text-sm">{historial.slice(0, 12).map((h, i) => <li key={i} className="text-slate-700">{h}</li>)}</ol>
+          <ol className="mt-3 space-y-1.5 text-sm">{historial.slice(0, 12).map((h, i) => <li key={i} className="text-slate-700">{h}</li>)}</ol>
         )}
       </Seccion>
 
@@ -171,6 +178,10 @@ function FichaEmpresa({ e, onClose, historico }: { e: EmpresaVista; onClose: () 
             {e.alumnos.map((a) => <li key={a.id}><a className="flex justify-between gap-2 py-1.5 hover:underline" href={`#/alumnado/${encodeURIComponent(a.id)}`}><span>{nombreLista(a)}</span><span className="text-slate-500">{a.curso}{a.tutor && `, ${a.tutor}`}</span></a></li>)}
           </ul>
         ) : <p className="muted">Nadie todavía.</p>}
+      </Seccion>
+
+      <Seccion titulo="Historial de cambios">
+        <Historial tipo="empresa" clave={e.id} />
       </Seccion>
 
       <Seccion titulo="Otros cursos">

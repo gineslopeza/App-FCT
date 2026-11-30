@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Datos, Operacion } from './modelo';
 import { abrirDocumentoYa, type Documento } from './documento';
+import { registrosDe } from './historial';
 import { FicheroCambiado, mismaVersion, type Almacen, type EstadoFichero, type Version } from './almacen';
 
 /**
@@ -99,7 +100,9 @@ export function ProveedorDatos({ almacen, inicial, children }: { almacen: Almace
   }, [guardar]);
 
   const cambiar = useCallback((o: Operacion | Operacion[]) => {
-    pendientes.current.push(...(Array.isArray(o) ? o : [o]));
+    const ops = Array.isArray(o) ? o : [o];
+    // cada cambio deja su línea en el historial del fichero (quién, cuándo y qué)
+    pendientes.current.push(...ops, ...registrosDe(ops, base.current.documento.datos, leerPreferencias().yo));
     setGuardado({ fase: 'pendiente' });
     try { recalcularVista(); } catch (e) { setAviso((e as Error).message); }
     programar();

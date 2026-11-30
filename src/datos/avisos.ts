@@ -50,7 +50,7 @@ export function hayQueHablar(e: Empresa, asignados: number, hoy = hoyISO()): str
   if (e.estado === 'Contactar') return 'Pendiente de contactar';
   if (e.estado === 'Pendiente respuesta') return 'Esperando su respuesta';
   if (e.fechaProxima && e.fechaProxima <= hoy) return e.proximaAccion ? `${e.proximaAccion} (${fechaLarga(e.fechaProxima)})` : `Acción pendiente desde el ${fechaLarga(e.fechaProxima)}`;
-  if (e.plazas !== null && asignados > e.plazas) return `Tiene ${asignados} alumnos y ${e.plazas} plazas`;
+  if (e.plazas !== null && asignados > e.plazas) return `${asignados - e.plazas === 1 ? 'Falta 1 plaza' : `Faltan ${asignados - e.plazas} plazas`}: ${asignados} ${asignados === 1 ? 'alumno asignado' : 'alumnos asignados'} y ${e.plazas} ${e.plazas === 1 ? 'plaza ofrecida' : 'plazas ofrecidas'}`;
   return null;
 }
 

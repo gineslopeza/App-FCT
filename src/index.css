@@ -153,3 +153,17 @@ details > summary::-webkit-details-marker { display: none; }
 .paso-fase.actual .paso-circulo { border-color: var(--color-blue-600); background: var(--color-blue-600); color: #fff; }
 .paso-siguiente { background: var(--color-blue-50); }
 .dark .paso-fase.hecha .paso-circulo { color: #062a1f; }
+
+/* Impresión: solo la carta o el listado, sin la app alrededor */
+.zona-impresion { display: none; }
+@media print {
+  body:has(.zona-impresion) > *:not(.zona-impresion) { display: none !important; }
+  .zona-impresion { display: block; color: #000; background: #fff; font-size: 11pt; }
+  .zona-impresion table { width: 100%; border-collapse: collapse; }
+  .zona-impresion th, .zona-impresion td { border-bottom: 1px solid #999; padding: 4pt 6pt; text-align: left; vertical-align: top; }
+  .zona-impresion h1 { font-size: 15pt; font-weight: 700; margin-bottom: 4pt; }
+  .zona-impresion h2 { font-size: 12pt; font-weight: 700; margin: 12pt 0 4pt; break-after: avoid; }
+  .carta { max-width: 16cm; margin: 0 auto; line-height: 1.5; }
+  .carta p { margin-bottom: 9pt; white-space: pre-line; }
+  .carta-asunto { font-weight: 700; }
+}

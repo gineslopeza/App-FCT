@@ -1,21 +1,24 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AlertTriangle, Building2, CheckCircle2, CircleAlert, Database, FileSpreadsheet, FolderOpen, GraduationCap, LayoutDashboard, Loader2, RefreshCw, Scale, Search, Settings, X } from 'lucide-react';
+import { AlertTriangle, Building2, CheckCircle2, CircleAlert, Database, FileSpreadsheet, FolderOpen, GraduationCap, LayoutDashboard, Loader2, Printer, RefreshCw, Scale, Search, Settings, Sun, X } from 'lucide-react';
 import { abrirDocumento, type Documento } from './datos/documento';
 import { EXTENSIONES, almacenDemo, almacenEscritorio, almacenNavegador, enEscritorio, navegadorCompatible, pedirPermiso, recordarManejador, ultimoManejador, type Almacen, type Version } from './datos/almacen';
-import { ProveedorDatos, useApp, usePreferencias } from './datos/estado';
+import { ProveedorDatos, leerPreferencias, useApp, usePreferencias } from './datos/estado';
 import { useDerivados } from './datos/derivados';
 import { todosLosAvisos } from './datos/avisos';
 import { Actualizaciones, buscarActualizacion } from './componentes/Actualizaciones';
 import { Buscador } from './componentes/Buscador';
+import { Guia } from './componentes/Guia';
 import { ProveedorNotas } from './componentes/Notas';
 import { Insignia, Loading } from './componentes/ui';
 
 // Cada pantalla se carga al entrar en ella: la app arranca antes
+const MiDia = lazy(() => import('./pantallas/MiDia'));
 const Panel = lazy(() => import('./pantallas/Panel'));
 const Empresas = lazy(() => import('./pantallas/Empresas'));
 const Alumnado = lazy(() => import('./pantallas/Alumnado'));
 const Reparto = lazy(() => import('./pantallas/Reparto'));
 const Ajustes = lazy(() => import('./pantallas/Ajustes'));
+const Listados = lazy(() => import('./pantallas/Listados'));
 
 export const VERSION = __APP_VERSION__;
 const RUTA_GUARDADA = 'app-fct:ruta';
@@ -141,10 +144,12 @@ function Bienvenida({ abrir, cargando, error }: { abrir: Abrir; cargando: string
 // ------------------------------------------------------------------ marco: barra lateral, avisos y pantallas
 
 const PANTALLAS = [
-  { id: 'panel', label: 'Panel', icono: LayoutDashboard },
+  { id: 'hoy', label: 'Mi día', icono: Sun },
+  { id: 'panel', label: 'Panel del centro', icono: LayoutDashboard },
   { id: 'empresas', label: 'Empresas', icono: Building2 },
   { id: 'alumnado', label: 'Alumnado', icono: GraduationCap },
   { id: 'reparto', label: 'Reparto de tutorías', icono: Scale },
+  { id: 'listados', label: 'Listados', icono: Printer },
   { id: 'ajustes', label: 'Ajustes', icono: Settings },
 ] as const;
 export type IdPantalla = (typeof PANTALLAS)[number]['id'];
@@ -153,7 +158,8 @@ export function ir(p: IdPantalla, param?: string) { location.hash = `#/${p}${par
 function useRuta(): [IdPantalla, string | null] {
   const leer = (): [IdPantalla, string | null] => {
     const [, p, x] = location.hash.split('/');
-    return [(PANTALLAS.some((s) => s.id === p) ? p : 'panel') as IdPantalla, x ? decodeURIComponent(x) : null];
+    // sin pantalla en la dirección: «Mi día» si el profesor ya ha dicho quién es; si no, el panel del centro
+    return [(PANTALLAS.some((s) => s.id === p) ? p : leerPreferencias().yo ? 'hoy' : 'panel') as IdPantalla, x ? decodeURIComponent(x) : null];
   };
   const [r, setR] = useState(leer);
   useEffect(() => { const f = () => setR(leer()); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
@@ -186,6 +192,8 @@ function Marco({ onCerrar, onAbrir }: { onCerrar: () => void; onAbrir: (a: Almac
     case 'alumnado': contenido = <Alumnado abrir={param} />; break;
     case 'reparto': contenido = <Reparto />; break;
     case 'ajustes': contenido = <Ajustes onCerrar={onCerrar} onAbrir={onAbrir} />; break;
+    case 'hoy': contenido = <MiDia />; break;
+    case 'listados': contenido = <Listados />; break;
     default: contenido = <Panel />;
   }
   const IconoFichero = datos.formato === 'sqlite' ? Database : FileSpreadsheet;
@@ -219,6 +227,7 @@ function Marco({ onCerrar, onAbrir }: { onCerrar: () => void; onAbrir: (a: Almac
         </div>
       </nav>
       {buscar && <Buscador onClose={() => setBuscar(false)} />}
+      <Guia />
       <div className="min-w-0 flex-1">
         <Avisos />
         <main className="mx-auto w-full max-w-[1500px] px-4 py-6 md:px-8"><Suspense fallback={<Loading />}>{contenido}</Suspense></main>

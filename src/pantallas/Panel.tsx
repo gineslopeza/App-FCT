@@ -4,7 +4,7 @@ import { useApp, usePreferencias } from '../datos/estado';
 import { fechaCorta, useDerivados } from '../datos/derivados';
 import { FIRMAS, agruparAvisos, dias, hoyISO, progreso, sumarDias, textoGrupo, todosLosAvisos, type GrupoAvisos } from '../datos/avisos';
 import { ESTADOS_EMPRESA, FASES, PASOS, nombreCompleto, type Alumno } from '../datos/modelo';
-import { Barra, BarraApilada, ChipEstado, Empty, Field, PageHeader, Progreso } from '../componentes/ui';
+import { Barra, BarraApilada, ChipEstado, Empty, PageHeader } from '../componentes/ui';
 import { Calendario } from '../componentes/Calendario';
 import type { LucideIcon } from 'lucide-react';
 import { ir } from '../App';
@@ -16,7 +16,7 @@ const COLOR_ESTADO: Record<string, string> = {
 export default function Panel() {
   const { datos } = useApp();
   const [prefs] = usePreferencias();
-  const { empresas, profesores } = useDerivados();
+  const { empresas } = useDerivados();
   const hoy = hoyISO();
   const avisos = useMemo(() => todosLosAvisos(datos, hoy), [datos, hoy]);
   const grupos = useMemo(() => agruparAvisos(avisos), [avisos]);
@@ -27,19 +27,15 @@ export default function Panel() {
   const confirmadas = als.filter((a) => FIRMAS.every((f) => a.pasos[f])).length;
   const urgentes = avisos.filter((a) => a.nivel === 'urgente').length;
   const hablar = empresas.filter((e) => e.hablar);
-  const yo = prefs.yo?.toUpperCase();
-  const mios = yo ? als.filter((a) => a.tutor.toUpperCase() === yo) : [];
-  const misEmpresas = yo ? hablar.filter((e) => e.responsable.toUpperCase() === yo) : [];
   const importantes = grupos.filter((g) => g.nivel !== 'info');
   const otros = grupos.filter((g) => g.nivel === 'info');
 
   return (
     <>
-      <PageHeader title={prefs.yo ? `Hola, ${capital(prefs.yo)}` : 'Panel'}>
-        {resumen(total, datos.cursos.length, urgentes, hablar.length)}
+      <PageHeader title="Panel del centro">
+        {resumen(total, datos.cursos.length, urgentes, hablar.length)}{' '}
+        {prefs.yo ? <a className="font-semibold text-blue-700 underline" href="#/hoy">Ver solo lo tuyo en Mi día</a> : <a className="font-semibold text-blue-700 underline" href="#/hoy">Elige quién eres para ver solo lo tuyo</a>}
       </PageHeader>
-
-      {!prefs.yo && profesores.length > 0 && <QuienEres profesores={profesores} />}
 
       <section className="card mb-6 overflow-hidden" aria-labelledby="t-curso">
         <div className="grid divide-y divide-slate-200 lg:grid-cols-[1fr_20rem] lg:divide-x lg:divide-y-0">
@@ -61,8 +57,8 @@ export default function Panel() {
         </div>
       </section>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[1.5fr_1fr]">
-        <div className="space-y-6">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-6">
         <section className="card p-5" aria-labelledby="t-avisos">
           <div className="mb-1 flex items-center justify-between gap-2">
             <h2 id="t-avisos" className="h2 flex items-center gap-2"><AlertTriangle size={18} className="text-amber-700" aria-hidden /> Qué hay que resolver</h2>
@@ -82,7 +78,7 @@ export default function Panel() {
         <Embudo alumnos={als} />
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <section className="card p-5" aria-labelledby="t-hablar">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 id="t-hablar" className="h2 flex items-center gap-2"><Building2 size={18} className="text-blue-700" aria-hidden /> Hay que hablar con…</h2>
@@ -90,7 +86,7 @@ export default function Panel() {
             </div>
             {hablar.length ? (
               <ul className="divide-y divide-slate-100">
-                {[...misEmpresas, ...hablar.filter((e) => !misEmpresas.includes(e))].slice(0, 5).map((e) => (
+                {hablar.slice(0, 5).map((e) => (
                   <li key={e.id}>
                     <a href={`#/empresas/${encodeURIComponent(e.id)}`} className="flex items-center justify-between gap-3 rounded-md px-1 py-2 hover:bg-slate-50">
                       <span className="min-w-0">
@@ -112,24 +108,6 @@ export default function Panel() {
           </section>
         </div>
       </div>
-
-      {prefs.yo && (
-        <section className="card mt-6 p-5" aria-labelledby="t-mios">
-          <h2 id="t-mios" className="h2 mb-3">Tu alumnado ({mios.length})</h2>
-          {mios.length ? (
-            <ul className="grid gap-x-6 gap-y-1 md:grid-cols-2">
-              {mios.map((a) => { const p = progreso(a); return (
-                <li key={a.id}><a href={`#/alumnado/${encodeURIComponent(a.id)}`} className="flex items-center gap-3 rounded-md px-1 py-1.5 hover:bg-slate-50">
-                  <span className="w-44 truncate text-sm font-semibold">{nombreCompleto(a)}</span>
-                  <span className="chip">{a.curso}</span>
-                  <Progreso valor={p.hechos} total={p.total} etiqueta={`Tramitación de ${nombreCompleto(a)}`} className="flex-1" />
-                  <span className="w-10 text-right text-xs text-slate-600 tabular-nums">{p.hechos}/{p.total}</span>
-                </a></li>
-              ); })}
-            </ul>
-          ) : <p className="muted">Aún no tienes alumnado asignado. Mira el <a className="font-semibold text-blue-700 underline" href="#/reparto">reparto de tutorías</a>.</p>}
-        </section>
-      )}
 
       <section className="mt-6" aria-labelledby="t-grupos">
         <h2 id="t-grupos" className="h2 mb-3 flex items-center gap-2"><GraduationCap size={18} className="text-blue-700" aria-hidden /> Grupos</h2>
@@ -262,7 +240,7 @@ function Embudo({ alumnos }: { alumnos: Alumno[] }) {
             </div>
             <Barra valor={f.hechos} total={n} etiqueta={f.titulo} tono={f.hechos === n && n ? 'ok' : undefined} alto="h-2.5" />
             {f.atasco && f.atasco.faltan > 0
-              ? <p className="mt-1.5 truncate text-xs text-slate-600" title={f.atasco.p.label}>Falta «{f.atasco.p.corto}» a {f.atasco.faltan}</p>
+              ? <p className="mt-1.5 truncate text-xs text-slate-600" title={f.atasco.p.ayuda}>Lo que más falta: {f.atasco.p.label.charAt(0).toLowerCase() + f.atasco.p.label.slice(1)} ({f.atasco.faltan} {f.atasco.faltan === 1 ? 'alumno' : 'alumnos'})</p>
               : <p className="mt-1.5 text-xs text-emerald-700">Fase completa</p>}
           </li>
         ))}
@@ -290,22 +268,3 @@ function Medidor({ icono: I, texto, valor, total, href }: { icono: LucideIcon; t
   );
 }
 
-/** Primera vez en este equipo: elegir quién eres para ver primero lo tuyo. */
-function QuienEres({ profesores }: { profesores: string[] }) {
-  const [, setPrefs] = usePreferencias();
-  return (
-    <div className="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
-      <div className="min-w-60 flex-1">
-        <p className="font-semibold text-blue-900">¿Quién eres?</p>
-        <p className="text-sm text-blue-900">Así verás primero tu alumnado y tus empresas, y tus contactos irán firmados. Se guarda solo en este equipo.</p>
-      </div>
-      <Field label="Profesor/a" className="w-56">
-        <select className="input" defaultValue="" onChange={(e) => e.target.value && setPrefs({ yo: e.target.value })}>
-          <option value="">Elige tu nombre</option>{profesores.map((p) => <option key={p}>{p}</option>)}
-        </select>
-      </Field>
-    </div>
-  );
-}
-
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();

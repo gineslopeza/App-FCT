@@ -1,5 +1,6 @@
+import { verGuiaOtraVez } from '../componentes/Guia';
 import { useState } from 'react';
-import { Database, FileSpreadsheet, FolderOpen, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
+import { BookOpen, Database, FileSpreadsheet, FolderOpen, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useApp, usePreferencias, type Preferencias } from '../datos/estado';
 import { useDerivados } from '../datos/derivados';
 import { enEscritorio, guardarComo, type Almacen } from '../datos/almacen';
@@ -26,7 +27,7 @@ export default function Ajustes({ onCerrar, onAbrir }: { onCerrar: () => void; o
                 <option value="">Sin elegir</option>{profesores.map((p) => <option key={p}>{p}</option>)}
               </select>
             </Field>
-            <p className="mt-1 text-xs text-slate-600">Sirve para ver primero tu alumnado y tus empresas, y para firmar los contactos que registres. Se guarda solo en este equipo.</p>
+            <p className="mt-1 text-xs text-slate-600">Ordena «Mi día» con tu alumnado y tus empresas, y firma tus contactos y tus cambios en el historial. Se guarda solo en este equipo.</p>
           </Seccion>
           <Seccion titulo="Apariencia">
             <div className="flex gap-2" role="radiogroup" aria-label="Tema">
@@ -34,6 +35,9 @@ export default function Ajustes({ onCerrar, onAbrir }: { onCerrar: () => void; o
                 <button key={v} role="radio" aria-checked={prefs.tema === v} className={`btn ${prefs.tema === v ? 'btn-primary' : ''}`} onClick={() => setPrefs({ tema: v })}>{t}</button>
               ))}
             </div>
+          </Seccion>
+          <Seccion titulo="Ayuda">
+            <button className="btn" onClick={verGuiaOtraVez}><BookOpen size={16} aria-hidden /> Ver la guía de la primera vez</button>
           </Seccion>
         </div>
 

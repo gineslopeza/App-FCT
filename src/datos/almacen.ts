@@ -166,3 +166,19 @@ export async function guardarComo(bytes: Uint8Array, nombre: string): Promise<Al
   a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
   return null;
 }
+
+/** Guarda un fichero cualquiera (un listado en CSV) donde elija el profesor. Devuelve si se ha guardado. */
+export async function guardarFichero(bytes: Uint8Array, nombre: string, tipo: { descripcion: string; extension: string; mime: string }): Promise<boolean> {
+  if (enEscritorio()) {
+    const { save } = await import('@tauri-apps/plugin-dialog');
+    const ruta = await save({ title: `Guardar ${tipo.descripcion.toLowerCase()}`, defaultPath: nombre, filters: [{ name: tipo.descripcion, extensions: [tipo.extension] }] });
+    if (!ruta) return false;
+    const fs = await import('@tauri-apps/plugin-fs');
+    await fs.writeFile(ruta, bytes);
+    return true;
+  }
+  const url = URL.createObjectURL(new Blob([bytes as unknown as ArrayBuffer], { type: tipo.mime }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: nombre });
+  a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  return true;
+}

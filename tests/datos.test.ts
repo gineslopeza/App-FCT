@@ -157,7 +157,7 @@ describe('avisos', () => {
     expect(hayQueHablar(e, 1, '2026-11-26')).toBeNull();
     expect(hayQueHablar({ ...e, estado: 'Contactar' }, 0)).toMatch(/contactar/);
     expect(hayQueHablar({ ...e, fechaProxima: '2026-11-20', proximaAccion: 'Llamar' }, 0, '2026-11-26')).toMatch(/Llamar/);
-    expect(hayQueHablar(e, 3)).toMatch(/3 alumnos y 2 plazas/);
+    expect(hayQueHablar(e, 3)).toBe('Falta 1 plaza: 3 alumnos asignados y 2 plazas ofrecidas');
   });
 });
 

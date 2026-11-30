@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { X, type LucideIcon } from 'lucide-react';
+import { X } from 'lucide-react';
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const caja = useRef<HTMLDivElement>(null);
