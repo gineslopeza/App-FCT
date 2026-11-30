@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AlertTriangle, Building2, CheckCircle2, CircleAlert, FileSpreadsheet, FolderOpen, GraduationCap, LayoutDashboard, Loader2, RefreshCw, Scale, Settings, X } from 'lucide-react';
-import { abrirLibro, type Libro } from './datos/xlsx';
+import { abrirDocumento, type Documento } from './datos/documento';
 import { almacenDemo, almacenEscritorio, almacenNavegador, enEscritorio, navegadorCompatible, pedirPermiso, recordarManejador, ultimoManejador, type Almacen, type Version } from './datos/almacen';
 import { ProveedorDatos, useApp, usePreferencias } from './datos/estado';
 import { Actualizaciones, buscarActualizacion } from './componentes/Actualizaciones';
@@ -13,7 +13,7 @@ import Ajustes from './pantallas/Ajustes';
 export const VERSION = __APP_VERSION__;
 const RUTA_GUARDADA = 'app-fct:ruta';
 
-type Abierto = { almacen: Almacen; libro: Libro; version: Version };
+type Abierto = { almacen: Almacen; documento: Documento; version: Version };
 
 export default function App() {
   const [abierto, setAbierto] = useState<Abierto | null>(null);
@@ -31,7 +31,7 @@ export default function App() {
     try {
       const almacen = await crear();
       const { bytes, version } = await almacen.leer();
-      setAbierto({ almacen, libro: abrirLibro(bytes), version });
+      setAbierto({ almacen, documento: await abrirDocumento(bytes), version });
       if (almacen.ruta) localStorage.setItem(RUTA_GUARDADA, almacen.ruta);
     } catch (e) { setError((e as Error).message); }
     finally { setCargando(null); }
@@ -47,7 +47,7 @@ export default function App() {
 
   if (abierto) {
     return (
-      <ProveedorDatos almacen={abierto.almacen} inicial={{ libro: abierto.libro, version: abierto.version }} key={abierto.almacen.nombre + abierto.version.mtime}>
+      <ProveedorDatos almacen={abierto.almacen} inicial={{ documento: abierto.documento, version: abierto.version }} key={abierto.almacen.nombre + abierto.version.mtime}>
         <Marco onCerrar={() => { setAbierto(null); localStorage.removeItem(RUTA_GUARDADA); }} />
       </ProveedorDatos>
     );

@@ -30,6 +30,8 @@ export type FilaReparto = { fila: number; curso: string; profesor: string; codig
 export type Curso = { codigo: string; hoja: string; previstos: number | null; fila: number | null };
 export type Historico = { curso: string; grupo: string; empresa: string; alumnos: number };
 export type Datos = {
+  /** De dónde salen los datos: el Excel compartido o una base de datos SQLite. */
+  formato: 'excel' | 'sqlite';
   cursos: Curso[]; alumnos: Alumno[]; empresas: Empresa[]; reparto: FilaReparto[]; historico: Historico[];
   hojaReparto: string | null; hojaEmpresas: string | null; colsEmpresas: Record<string, string>; filaCabEmpresas: number;
   /** Hojas de alumnado de este curso: fila de cabeceras y columnas (también las que aún no tienen alumnos). */
@@ -209,7 +211,7 @@ export function leerDatos(libro: Libro): Datos {
     const m = CURSO_RE.exec(h.nombre);
     if (m && m[2] === actual && !cursos.some((c) => c.codigo === m[1])) cursos.push({ codigo: m[1], hoja: h.nombre, previstos: null, fila: null });
   }
-  return { cursos, alumnos, empresas, reparto, historico, hojaReparto: hr?.nombre ?? null, hojaEmpresas: he?.nombre ?? null, colsEmpresas, filaCabEmpresas, hojasAlumnado, cursoEscolar, avisosLectura: avisos };
+  return { formato: 'excel', cursos, alumnos, empresas, reparto, historico, hojaReparto: hr?.nombre ?? null, hojaEmpresas: he?.nombre ?? null, colsEmpresas, filaCabEmpresas, hojasAlumnado, cursoEscolar, avisosLectura: avisos };
 }
 
 // ------------------------------------------------------------------ escritura (cambios → celdas)
