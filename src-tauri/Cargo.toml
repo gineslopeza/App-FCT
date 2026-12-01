@@ -1,6 +1,6 @@
 [package]
 name = "app-fct"
-version = "0.2.0"
+version = "0.2.1"
 description = "App FCT: seguimiento de la formación en empresa"
 edition = "2021"
 authors = ["Ginés López Arribas"]

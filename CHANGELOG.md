@@ -2,6 +2,8 @@
 
 ## [Sin publicar]
 
+## [0.2.1] - 2026-12-01
+
 ### Empresas
 
 - Importar empresas de otro Excel (por ejemplo, el de cursos pasados) o de un CSV, desde «Empresas». La app propone a qué dato corresponde cada columna y se puede cambiar; antes de guardar enseña cuántas empresas son nuevas, cuántas se completan y cuántas líneas de histórico se apuntan. De las empresas que ya están solo se rellena lo que falta, y si se importa dos veces no se repite nada.
