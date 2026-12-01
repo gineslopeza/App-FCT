@@ -24,6 +24,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write  # para volver a publicar la web con la versión nueva
 
 jobs:
   comprobar:
@@ -135,3 +136,14 @@ jobs:
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true
+
+  # El commit de la versión lo sube github-actions[bot], y un push hecho con GITHUB_TOKEN no lanza otros
+  # workflows: sin este paso la web se quedaba con la versión anterior (p. ej. mostraba v0.1.0 con la 0.2.0
+  # ya publicada). Se lanza «Web» a mano sobre main, que sí está permitido.
+  web:
+    needs: escritorio
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main

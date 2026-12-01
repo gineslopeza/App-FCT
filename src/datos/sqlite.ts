@@ -1,5 +1,5 @@
 import type { Database, SqlJsStatic, SqlValue } from 'sql.js';
-import { PASOS, claveAlumno, type Alumno, type Datos, type Empresa, type Operacion, type Registro } from './modelo';
+import { PASOS, claveAlumno, normConvenio, type Alumno, type Datos, type Empresa, type Operacion, type Registro } from './modelo';
 
 /**
  * Base de datos SQLite (alternativa al Excel).
@@ -45,6 +45,7 @@ const CAMPOS_EMPRESA: [campo: string, columna: string, tipo: string][] = [
   ['contacto', 'contacto', 'TEXT'], ['cargo', 'cargo', 'TEXT'], ['telefono', 'telefono', 'TEXT'], ['email', 'email', 'TEXT'], ['ciclos', 'ciclos', 'TEXT'],
   ['cursosColaborados', 'cursos_colaborados', 'TEXT'], ['plazas', 'plazas', 'INTEGER'], ['estado', 'estado', 'TEXT'], ['observaciones', 'observaciones', 'TEXT'],
   ['ultimoContacto', 'ultimo_contacto', 'TEXT'], ['responsable', 'responsable', 'TEXT'], ['proximaAccion', 'proxima_accion', 'TEXT'], ['fechaProxima', 'fecha_proxima', 'TEXT'],
+  ['convenio', 'convenio', 'TEXT'], ['fechaConvenio', 'fecha_convenio', 'TEXT'],
 ];
 const colPaso = (clave: string) => `paso_${clave}`;
 const COL_ALUMNO: Record<string, string> = { ...Object.fromEntries(CAMPOS_ALUMNO.map(([c, col]) => [c, col])), ...Object.fromEntries(PASOS.map((p) => ['p:' + p.clave, colPaso(p.clave)])) };
@@ -97,6 +98,11 @@ export function abrirSqlite(bytes: Uint8Array): Database {
   const tablas = filas(db, "SELECT name FROM sqlite_master WHERE type='table'").map((r) => t(r.name));
   for (const x of ['cursos', 'alumnos', 'empresas', 'reparto']) if (!tablas.includes(x)) { db.close(); throw new Error(`La base de datos no es de App FCT: falta la tabla «${x}».`); }
   db.exec(ESQUEMA); // añade lo que falte si el fichero es de una versión anterior
+  // columnas nuevas en tablas que ya existían (CREATE TABLE IF NOT EXISTS no las añade)
+  for (const [tabla, campos] of [['alumnos', CAMPOS_ALUMNO], ['empresas', CAMPOS_EMPRESA]] as const) {
+    const hay = new Set(filas(db, `PRAGMA table_info(${tabla})`).map((r) => t(r.name)));
+    for (const [, col, tipo] of campos) if (!hay.has(col)) db.run(`ALTER TABLE ${tabla} ADD COLUMN ${col} ${tipo.replace(' NOT NULL', '')}`);
+  }
   return db;
 }
 
@@ -118,7 +124,8 @@ export function leerSqlite(db: Database): Datos {
     id: t(r.nombre).toLowerCase(), fila: Number(r.id), nombre: t(r.nombre), cif: t(r.cif), sector: t(r.sector), localidad: t(r.localidad), direccion: t(r.direccion),
     contacto: t(r.contacto), cargo: t(r.cargo), telefono: t(r.telefono), email: t(r.email), ciclos: t(r.ciclos), cursosColaborados: t(r.cursos_colaborados),
     plazas: n(r.plazas), estado: t(r.estado), observaciones: t(r.observaciones), ultimoContacto: f(r.ultimo_contacto), responsable: t(r.responsable),
-    proximaAccion: t(r.proxima_accion), fechaProxima: f(r.fecha_proxima), cols: COL_EMPRESA,
+    proximaAccion: t(r.proxima_accion), fechaProxima: f(r.fecha_proxima),
+    convenio: normConvenio(r.convenio), fechaConvenio: f(r.fecha_convenio), cols: COL_EMPRESA,
   }));
   const colsReparto = { curso: 'curso', profesor: 'profesor', codigo: 'codigo', horas: 'horas', peso: 'peso', ajuste: 'ajuste' };
   const reparto = filas(db, 'SELECT rowid AS fila, * FROM reparto ORDER BY orden, rowid').map((r) => ({
@@ -176,6 +183,8 @@ export function aplicarSqlite(db: Database, ops: Operacion[]): { conflictos: str
         const clave = claveAlumno({ nombre, apellido1: op.datos.apellido1?.trim() ?? '', nia: op.datos.nia?.trim() ?? '' });
         if (buscarAlumno(db, curso, clave) !== undefined) { conflictos.push(`${nombre} ${op.datos.apellido1 ?? ''} ya está en ${curso}.`.replace(/\s+ya/, ' ya')); continue; }
         run('INSERT INTO alumnos (curso, nombre, apellido1, apellido2, nia) VALUES (?, ?, ?, ?, ?)', [curso, nombre, aSql(op.datos.apellido1?.trim()), aSql(op.datos.apellido2?.trim()), aSql(op.datos.nia?.trim())]);
+      } else if (op.tipo === 'historico') {
+        if (op.empresa.trim()) run('INSERT INTO historico VALUES (?, ?, ?, ?)', [op.curso, op.grupo, op.empresa.trim(), op.alumnos]);
       } else if (op.tipo === 'registro') {
         const r = op.r;
         run('INSERT INTO cambios (fecha, profesor, tipo, clave, nombre, cambio) VALUES (?, ?, ?, ?, ?, ?)', [r.fecha, aSql(r.quien), r.tipo, r.clave, aSql(r.nombre), r.texto]);

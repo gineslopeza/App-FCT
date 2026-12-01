@@ -11,7 +11,7 @@ const CAMPOS: Record<string, string> = {
   empresa: 'Empresa', tutor: 'Tutor de FE', fechaInicio: 'Fecha de inicio', fechaFin: 'Fecha de fin', horas: 'Horas', fechaNacimiento: 'Fecha de nacimiento',
   estado: 'Estado', plazas: 'Plazas', responsable: 'Responsable', proximaAccion: 'Próxima acción', fechaProxima: 'Fecha de la próxima acción',
   contacto: 'Persona de contacto', telefono: 'Teléfono', localidad: 'Localidad', sector: 'Sector', ciclos: 'Ciclos', cif: 'CIF', direccion: 'Dirección',
-  ultimoContacto: 'Último contacto', cargo: 'Cargo',
+  ultimoContacto: 'Último contacto', cargo: 'Cargo', convenio: 'Convenio', fechaConvenio: 'Fecha del convenio', cursosColaborados: 'Cursos en que ha colaborado',
 };
 const LARGOS = new Set(['observaciones']);
 const esFecha = (campo: string) => /^fecha|Contacto$/.test(campo) && campo !== 'contacto';
@@ -48,7 +48,7 @@ export function registrosDe(ops: Operacion[], datos: Datos, quien: string | null
       const e = datos.empresas.find((x) => x.id === op.id);
       r = { ...base, tipo: 'empresa', clave: op.id, nombre: e?.nombre ?? op.id, texto: op.campo === 'observaciones' ? 'Registra un contacto o cambia las observaciones' : describir(op.campo, op.valor) };
     } else if (op.tipo === 'empresa_nueva') {
-      r = { ...base, tipo: 'empresa', clave: op.nombre.trim().toLowerCase(), nombre: op.nombre.trim(), texto: 'Alta en la cartera de empresas' };
+      r = { ...base, tipo: 'empresa', clave: op.nombre.trim().toLowerCase(), nombre: op.nombre.trim(), texto: op.nota ?? 'Alta en la cartera de empresas' };
     } else if (op.tipo === 'alumno_nuevo') {
       const d = { nombre: op.datos.nombre.trim(), apellido1: op.datos.apellido1?.trim() ?? '', apellido2: op.datos.apellido2?.trim() ?? '', nia: op.datos.nia?.trim() ?? '' };
       r = { ...base, tipo: 'alumno', clave: `${op.hoja}#${d.nia || d.nombre + ' ' + d.apellido1}`, nombre: nombreCompleto(d), texto: `Alta en ${op.hoja.split(' ')[0]}` };

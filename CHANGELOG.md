@@ -2,6 +2,19 @@
 
 ## [Sin publicar]
 
+### Empresas
+
+- Importar empresas de otro Excel (por ejemplo, el de cursos pasados) o de un CSV, desde «Empresas». La app propone a qué dato corresponde cada columna y se puede cambiar; antes de guardar enseña cuántas empresas son nuevas, cuántas se completan y cuántas líneas de histórico se apuntan. De las empresas que ya están solo se rellena lo que falta, y si se importa dos veces no se repite nada.
+- Histórico de alumnado por empresa: la hoja nueva «HISTÓRICO EMPRESAS» (curso, ciclo, empresa y alumnos) se suma a lo que sale de las hojas de otros cursos. En la ficha de cada empresa se ve el total y el detalle por curso.
+- Convenio: cada empresa tiene «Convenio» (sí, en trámite o no) y la fecha de firma. En Empresas se ve cuántas tienen convenio y se puede filtrar por él. En el Excel son dos columnas nuevas al final de EMPRESAS, que la app añade la primera vez que se usan.
+- Escribir a varias empresas a la vez, con las que haya en la lista (por ejemplo, las que tienen convenio o las que colaboraron otros años). La app no envía nada: abre el correo con las direcciones en copia oculta, en tandas si son muchas; copia las direcciones, o descarga una lista para la combinación de correspondencia de Word u Outlook, con un correo personal a cada empresa. Hay plantillas para pedir plazas, firmar el convenio y agradecer la colaboración. Al apuntarlo como enviado queda el contacto en cada empresa.
+- Listado nuevo «Cartera de empresas»: contacto, convenio y alumnado de este curso y de los anteriores, para imprimir o abrir en Excel.
+- Al dar de alta varias empresas a la vez, la tabla de EMPRESAS del Excel las abarca todas y cada fila nueva lleva las fórmulas de la de encima.
+
+### Correcciones
+
+- La web mostraba la versión anterior (v0.1.0) después de publicar la 0.2.0: el commit de la versión lo hace el robot de GitHub y eso no volvía a publicar la web. Ahora, al terminar una release, se vuelve a publicar la web con la versión nueva.
+
 ## [0.2.0] - 2026-11-30
 
 ### Más fácil de usar

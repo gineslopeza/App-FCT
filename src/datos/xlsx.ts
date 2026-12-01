@@ -22,6 +22,8 @@ export type Cambio = {
   formula?: string;         // escribir una fórmula en lugar de un valor
   clonarDe?: number;        // antes de escribir, si la fila no existe, crearla copiando la fila indicada (estilos, casillas y fórmulas; sin valores)
   crearSiFalta?: boolean;   // si la hoja no existe, se añade al final del libro (la del historial)
+  estiloDe?: string;        // si la celda no tiene estilo, usar el de esta otra (fechas en una columna nueva)
+  columnaDeTabla?: boolean; // cabecera de una columna nueva justo a la derecha de una tabla: la tabla se ensancha y la cabecera copia el estilo de la de su izquierda
 };
 
 // ------------------------------------------------------------------ utilidades
@@ -179,13 +181,19 @@ export function aplicarCambios(libro: Libro, cambios: Cambio[]): Uint8Array {
     let xml = strFromU8(partes[h.ruta]);
     for (const c of cs) {
       if (c.clonarDe) { xml = clonarFila(xml, c.clonarDe, partir(c.celda).fila); continue; }
+      const { col, fila } = partir(c.celda);
+      const modelo = c.columnaDeTabla ? colLetra(colNum(col) - 1) + fila : c.estiloDe;
+      const s = modelo && (new RegExp(`<c\\s[^>]*?r="${modelo}"[^>]*?\\ss="(\\d+)"`).exec(xml)?.[1] ?? new RegExp(`<c\\s[^>]*?\\ss="(\\d+)"[^>]*?r="${modelo}"`).exec(xml)?.[1]);
       xml = ponerCelda(xml, { ...c, valor: c.fecha && typeof c.valor === 'string' ? fechaASerie(c.valor) : c.valor });
+      // la cabecera de una columna nueva siempre copia el estilo; una celda de datos, solo si no tenía
+      if (s) xml = xml.replace(new RegExp(`<c r="${c.celda}"(\\s+s="\\d+")?`), (m, ya) => (ya && !c.columnaDeTabla ? m : `<c r="${c.celda}" s="${s}"`));
+      if (c.columnaDeTabla) ensancharTabla(partes, h.ruta, c.celda, String(c.valor ?? ''));
     }
     // dimensión: que abarque lo escrito
     const maxFila = Math.max(...cs.map((c) => partir(c.celda).fila));
     xml = xml.replace(/<dimension ref="([A-Z]+\d+):([A-Z]+)(\d+)"\/>/, (m, a, b, f) => (maxFila > +f ? `<dimension ref="${a}:${b}${maxFila}"/>` : m));
     partes[h.ruta] = strToU8(xml);
-    crecerTablas(partes, h.ruta, maxFila);
+    crecerTablas(partes, h.ruta, new Set(cs.map((c) => partir(c.celda).fila)));
   }
   // Excel recalcula al abrir (las fórmulas del libro dependen de lo escrito)
   const wb = strFromU8(partes['xl/workbook.xml']);
@@ -213,8 +221,8 @@ function crearHoja(partes: Record<string, Uint8Array>, nombre: string): string {
   return ruta;
 }
 
-/** Si se ha escrito en la fila siguiente a una tabla de Excel, la tabla se alarga (como hace Excel al escribir debajo). */
-function crecerTablas(partes: Record<string, Uint8Array>, rutaHoja: string, maxFila: number) {
+/** Si se ha escrito en las filas siguientes a una tabla de Excel, la tabla se alarga (como hace Excel al escribir debajo). */
+function crecerTablas(partes: Record<string, Uint8Array>, rutaHoja: string, filas: Set<number>) {
   const relsRuta = rutaHoja.replace(/worksheets\/(sheet\d+\.xml)$/, 'worksheets/_rels/$1.rels');
   if (!partes[relsRuta]) return;
   for (const m of strFromU8(partes[relsRuta]).matchAll(/Target="(?:\.\.|\/xl)\/tables\/([^"]+)"/g)) {
@@ -222,9 +230,34 @@ function crecerTablas(partes: Record<string, Uint8Array>, rutaHoja: string, maxF
     if (!partes[ruta]) continue;
     const t = strFromU8(partes[ruta]);
     const r = /<table\s[^>]*?ref="([A-Z]+)(\d+):([A-Z]+)(\d+)"/.exec(t);
-    if (!r || +r[4] >= maxFila || maxFila - +r[4] > 1 || /totalsRowCount="[1-9]/.test(t)) continue;
-    const nuevo = `${r[1]}${r[2]}:${r[3]}${maxFila}`;
+    if (!r || /totalsRowCount="[1-9]/.test(t)) continue;
+    // filas seguidas escritas justo debajo (varias altas a la vez)
+    let fin = +r[4];
+    while (filas.has(fin + 1)) fin++;
+    if (fin === +r[4]) continue;
+    const nuevo = `${r[1]}${r[2]}:${r[3]}${fin}`;
     partes[ruta] = strToU8(t.replaceAll(`ref="${r[1]}${r[2]}:${r[3]}${r[4]}"`, `ref="${nuevo}"`));
+  }
+}
+
+/** Si la celda está justo a la derecha de la cabecera de una tabla, la tabla gana esa columna (con ese nombre). */
+function ensancharTabla(partes: Record<string, Uint8Array>, rutaHoja: string, celda: string, nombre: string) {
+  const relsRuta = rutaHoja.replace(/worksheets\/(sheet\d+\.xml)$/, 'worksheets/_rels/$1.rels');
+  if (!partes[relsRuta]) return;
+  const { col, fila } = partir(celda);
+  for (const m of strFromU8(partes[relsRuta]).matchAll(/Target="(?:\.\.|\/xl)\/tables\/([^"]+)"/g)) {
+    const ruta = 'xl/tables/' + m[1];
+    if (!partes[ruta]) continue;
+    let t = strFromU8(partes[ruta]);
+    const r = /<table\s[^>]*?ref="([A-Z]+)(\d+):([A-Z]+)(\d+)"/.exec(t);
+    if (!r || +r[2] !== fila || colNum(r[3]) + 1 !== colNum(col)) continue;
+    const viejo = `${r[1]}${r[2]}:${r[3]}${r[4]}`, nuevo = `${r[1]}${r[2]}:${col}${r[4]}`;
+    t = t.replaceAll(`ref="${viejo}"`, `ref="${nuevo}"`);
+    const id = Math.max(0, ...[...t.matchAll(/<tableColumn\s[^>]*?id="(\d+)"/g)].map((x) => +x[1])) + 1;
+    t = t.replace(/<\/tableColumns>/, `<tableColumn id="${id}" name="${escapar(nombre)}"/></tableColumns>`)
+      .replace(/(<tableColumns\s[^>]*?count=")(\d+)"/, (_x, a: string, n: string) => `${a}${+n + 1}"`);
+    partes[ruta] = strToU8(t);
+    return;
   }
 }
 
