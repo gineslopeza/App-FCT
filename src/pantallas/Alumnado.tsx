@@ -253,7 +253,7 @@ function Pasos({ a, onCambiar }: { a: Alumno; onCambiar: (clave: string, v: bool
                             onClick={() => setAyuda(ayuda === x.clave ? null : x.clave)}><Info size={15} aria-hidden /></button>
                         )}
                       </div>
-                      {verAyuda && <p id={`ayuda-${x.clave}`} className="pr-2 pb-1.5 pl-9 text-xs text-slate-600">{x.ayuda}</p>}
+                      {verAyuda && <p id={`ayuda-${x.clave}`} className="pr-2 pb-1.5 pl-9 text-xs text-slate-600">{x.ayuda} <a className="font-semibold text-blue-700 underline" href="#/sao">Cómo se hace en SAO</a></p>}
                     </div>
                   );
                 })}

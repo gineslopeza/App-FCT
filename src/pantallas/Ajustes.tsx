@@ -1,11 +1,10 @@
 import { verGuiaOtraVez } from '../componentes/Guia';
 import { useState } from 'react';
-import { BookOpen, Database, FileSpreadsheet, FolderOpen, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
+import { BookOpen, Database, FileSpreadsheet, FolderOpen, Loader2, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
 import { useApp, usePreferencias, type Preferencias } from '../datos/estado';
 import { useDerivados } from '../datos/derivados';
 import { enEscritorio, guardarComo, type Almacen } from '../datos/almacen';
 import { crearSqlite, iniciarSqlite } from '../datos/sqlite';
-import { buscarActualizacion, useActualizacion } from '../componentes/Actualizaciones';
 import { ErrorBox, Field, PageHeader, Seccion } from '../componentes/ui';
 import { VERSION } from '../App';
 
@@ -14,7 +13,6 @@ export default function Ajustes({ onCerrar, onAbrir }: { onCerrar: () => void; o
   const { profesores } = useDerivados();
   const [prefs, setPrefs] = usePreferencias();
   const [recargando, setRecargando] = useState(false);
-  const act = useActualizacion();
 
   return (
     <>
@@ -37,7 +35,10 @@ export default function Ajustes({ onCerrar, onAbrir }: { onCerrar: () => void; o
             </div>
           </Seccion>
           <Seccion titulo="Ayuda">
-            <button className="btn" onClick={verGuiaOtraVez}><BookOpen size={16} aria-hidden /> Ver la guía de la primera vez</button>
+            <div className="flex flex-wrap gap-2">
+              <a className="btn" href="#/sao"><BookOpen size={16} aria-hidden /> Cómo se hace una FE en SAO</a>
+              <button className="btn" onClick={verGuiaOtraVez}>Ver la guía de la primera vez</button>
+            </div>
           </Seccion>
         </div>
 
@@ -57,21 +58,8 @@ export default function Ajustes({ onCerrar, onAbrir }: { onCerrar: () => void; o
             </div>
           </Seccion>
           <Seccion titulo="Versión">
-            <p className="text-sm">App FCT v{VERSION}</p>
-            {enEscritorio() ? (
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                <button className="btn" disabled={act.fase === 'buscando' || act.fase === 'descargando'} onClick={() => void buscarActualizacion(false)}>
-                  {act.fase === 'buscando' ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <RefreshCw size={15} aria-hidden />} Buscar actualizaciones
-                </button>
-                <span role="status" className="text-slate-600">
-                  {act.fase === 'buscando' && 'Buscando…'}
-                  {act.fase === 'al_dia' && 'Tienes la última versión.'}
-                  {act.fase === 'descargando' && `Descargando v${act.version}${act.pct !== null ? ` (${act.pct} %)` : ''}…`}
-                  {act.fase === 'lista' && `v${act.version} instalada. Se usará al reiniciar.`}
-                  {act.fase === 'error' && <span className="text-red-700">{act.mensaje}</span>}
-                </span>
-              </div>
-            ) : <p className="mt-1 text-xs text-slate-600">En el navegador siempre se usa la última versión publicada. La app de escritorio se actualiza sola al abrirla.</p>}
+            <p className="text-sm">Estás usando App FCT {VERSION}. {enEscritorio() ? 'La app de escritorio se actualiza sola al abrirla.' : 'La web se actualiza sola cuando se publica una versión nueva.'}</p>
+            <a className="btn mt-2" href="#/novedades"><Sparkles size={15} aria-hidden /> Ver versiones y novedades</a>
           </Seccion>
         </div>
 

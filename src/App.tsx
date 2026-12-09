@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AlertTriangle, Building2, CheckCircle2, CircleAlert, Database, FileSpreadsheet, FolderOpen, GraduationCap, LayoutDashboard, Loader2, Printer, RefreshCw, Scale, Search, Settings, Sun, X } from 'lucide-react';
+import { AlertTriangle, BookOpen, Building2, CheckCircle2, CircleAlert, Database, FileSpreadsheet, FolderOpen, GraduationCap, LayoutDashboard, Loader2, Printer, RefreshCw, Scale, Search, Settings, Sun, X } from 'lucide-react';
 import { abrirDocumento, type Documento } from './datos/documento';
 import { EXTENSIONES, almacenDemo, almacenEscritorio, almacenNavegador, enEscritorio, navegadorCompatible, pedirPermiso, recordarManejador, ultimoManejador, type Almacen, type Version } from './datos/almacen';
 import { ProveedorDatos, leerPreferencias, useApp, usePreferencias } from './datos/estado';
@@ -7,6 +7,7 @@ import { useDerivados } from './datos/derivados';
 import { todosLosAvisos } from './datos/avisos';
 import { Actualizaciones, buscarActualizacion } from './componentes/Actualizaciones';
 import { Buscador } from './componentes/Buscador';
+import { AvisoVersion, VERSION } from './componentes/Versiones';
 import { Guia } from './componentes/Guia';
 import { ProveedorNotas } from './componentes/Notas';
 import { Insignia, Loading } from './componentes/ui';
@@ -19,8 +20,10 @@ const Alumnado = lazy(() => import('./pantallas/Alumnado'));
 const Reparto = lazy(() => import('./pantallas/Reparto'));
 const Ajustes = lazy(() => import('./pantallas/Ajustes'));
 const Listados = lazy(() => import('./pantallas/Listados'));
+const GuiaSao = lazy(() => import('./pantallas/GuiaSao'));
+const Novedades = lazy(() => import('./pantallas/Novedades'));
 
-export const VERSION = __APP_VERSION__;
+export { VERSION };
 const RUTA_GUARDADA = 'app-fct:ruta';
 
 type Abierto = { almacen: Almacen; documento: Documento; version: Version };
@@ -95,6 +98,8 @@ function Bienvenida({ abrir, cargando, error }: { abrir: Abrir; cargando: string
   const puedeElegir = enEscritorio() || navegadorCompatible();
 
   return (
+    <>
+    <div className="fixed inset-x-0 top-0 z-30"><AvisoVersion ocupado={!!cargando} /></div>
     <main className="bienvenida flex min-h-screen items-center justify-center p-4">
       <div className="card w-full max-w-2xl overflow-hidden shadow-xl">
         <div className="pizarra flex items-center gap-3 px-8 py-6">
@@ -138,28 +143,32 @@ function Bienvenida({ abrir, cargando, error }: { abrir: Abrir; cargando: string
         </div>
       </div>
     </main>
+    </>
   );
 }
 
 // ------------------------------------------------------------------ marco: barra lateral, avisos y pantallas
 
+// El menú va de lo de cada día a lo de coordinación; la ayuda y los ajustes, aparte.
 const PANTALLAS = [
-  { id: 'hoy', label: 'Mi día', icono: Sun },
-  { id: 'panel', label: 'Panel del centro', icono: LayoutDashboard },
-  { id: 'empresas', label: 'Empresas', icono: Building2 },
-  { id: 'alumnado', label: 'Alumnado', icono: GraduationCap },
-  { id: 'reparto', label: 'Reparto de tutorías', icono: Scale },
-  { id: 'listados', label: 'Listados', icono: Printer },
-  { id: 'ajustes', label: 'Ajustes', icono: Settings },
+  { id: 'hoy', label: 'Mi día', icono: Sun, grupo: 0 },
+  { id: 'alumnado', label: 'Alumnado', icono: GraduationCap, grupo: 0 },
+  { id: 'empresas', label: 'Empresas', icono: Building2, grupo: 0 },
+  { id: 'panel', label: 'Panel del centro', icono: LayoutDashboard, grupo: 1 },
+  { id: 'reparto', label: 'Reparto de tutorías', icono: Scale, grupo: 1 },
+  { id: 'listados', label: 'Listados', icono: Printer, grupo: 1 },
+  { id: 'sao', label: 'Cómo se hace en SAO', icono: BookOpen, grupo: 2 },
+  { id: 'ajustes', label: 'Ajustes', icono: Settings, grupo: 2 },
 ] as const;
-export type IdPantalla = (typeof PANTALLAS)[number]['id'];
+const GRUPOS_MENU = ['Tu trabajo', 'Coordinación', 'Ayuda'];
+export type IdPantalla = (typeof PANTALLAS)[number]['id'] | 'novedades';
 
 export function ir(p: IdPantalla, param?: string) { location.hash = `#/${p}${param ? '/' + encodeURIComponent(param) : ''}`; }
 function useRuta(): [IdPantalla, string | null] {
   const leer = (): [IdPantalla, string | null] => {
     const [, p, x] = location.hash.split('/');
     // sin pantalla en la dirección: «Mi día» si el profesor ya ha dicho quién es; si no, el panel del centro
-    return [(PANTALLAS.some((s) => s.id === p) ? p : leerPreferencias().yo ? 'hoy' : 'panel') as IdPantalla, x ? decodeURIComponent(x) : null];
+    return [(PANTALLAS.some((s) => s.id === p) || p === 'novedades' ? p : leerPreferencias().yo ? 'hoy' : 'panel') as IdPantalla, x ? decodeURIComponent(x) : null];
   };
   const [r, setR] = useState(leer);
   useEffect(() => { const f = () => setR(leer()); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
@@ -194,6 +203,8 @@ function Marco({ onCerrar, onAbrir }: { onCerrar: () => void; onAbrir: (a: Almac
     case 'ajustes': contenido = <Ajustes onCerrar={onCerrar} onAbrir={onAbrir} />; break;
     case 'hoy': contenido = <MiDia />; break;
     case 'listados': contenido = <Listados />; break;
+    case 'sao': contenido = <GuiaSao />; break;
+    case 'novedades': contenido = <Novedades elegida={param} />; break;
     default: contenido = <Panel />;
   }
   const IconoFichero = datos.formato === 'sqlite' ? Database : FileSpreadsheet;
@@ -209,21 +220,28 @@ function Marco({ onCerrar, onAbrir }: { onCerrar: () => void; onAbrir: (a: Almac
             <Search size={16} aria-hidden /> <span className="flex-1 text-left">Buscar</span><kbd className="hidden rounded border border-white/15 px-1.5 text-[11px] md:inline">Ctrl K</kbd>
           </button>
         </div>
-        <ul className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:overflow-visible">
-          {PANTALLAS.map(({ id, label, icono: I }) => (
-            <li key={id}>
-              <a href={`#/${id}`} aria-current={pantalla === id ? 'page' : undefined}
-                className={`nav-item flex items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-2 text-sm font-semibold ${pantalla === id ? 'activo' : ''}`}>
-                <I size={17} aria-hidden /> {label}{insignias[id]}
-              </a>
-            </li>
+        <div className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:gap-4 md:overflow-visible">
+          {GRUPOS_MENU.map((g, i) => (
+            <div key={g} className="contents md:block">
+              <h2 className="seccion hidden px-3 pb-1 text-xs font-semibold md:block">{g}</h2>
+              <ul className="contents md:flex md:flex-col md:gap-1">
+                {PANTALLAS.filter((x) => x.grupo === i).map(({ id, label, icono: I }) => (
+                  <li key={id}>
+                    <a href={`#/${id}`} aria-current={pantalla === id ? 'page' : undefined}
+                      className={`nav-item flex items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-2 text-sm font-semibold ${pantalla === id ? 'activo' : ''}`}>
+                      <I size={17} aria-hidden /> {label}{insignias[id]}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
+        </div>
         <div className="mt-auto hidden space-y-2 px-4 py-4 text-xs md:block">
           <div className="seccion truncate" title={almacen.ruta ?? almacen.nombre}><IconoFichero size={13} className="mr-1 inline" aria-hidden />{almacen.nombre}</div>
           <EstadoGuardado />
           <Actualizaciones />
-          <div className="seccion">Versión {VERSION}. © Ginés López Arribas</div>
+          <a href="#/novedades" className="seccion block underline-offset-2 hover:text-white hover:underline" aria-current={pantalla === 'novedades' ? 'page' : undefined}>Versión {VERSION}: ver novedades</a>
         </div>
       </nav>
       {buscar && <Buscador onClose={() => setBuscar(false)} />}
@@ -254,6 +272,7 @@ function Avisos() {
   useEffect(() => { if (aviso) { const t = setTimeout(cerrarAviso, 8000); return () => clearTimeout(t); } }, [aviso, cerrarAviso]);
   return (
     <div className="sticky top-0 z-30 space-y-px" aria-live="polite">
+      <AvisoVersion ocupado={guardado.fase !== 'guardado'} demo={almacen.tipo === 'demo'} onVerNovedades={() => ir('novedades')} />
       {guardado.fase === 'error' && (
         <Franja tono="peligro">
           <span><strong>No se ha guardado.</strong> {guardado.mensaje} Tus cambios siguen aquí y se guardarán al reintentar.</span>

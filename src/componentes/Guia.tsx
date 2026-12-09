@@ -36,6 +36,7 @@ export function Guia() {
       cuerpo: <>
         <p>La FE tiene que estar <strong>confirmada en SAO por las cuatro partes</strong> (tú, Dirección, el alumno y la empresa) al menos 10 días naturales antes de empezar. Si no, SAO la bloquea y no hay alta en la Seguridad Social.</p>
         <p>La app calcula ese día para cada alumno y te avisa con tiempo. En el <strong>Panel del centro</strong> está el calendario de todos los grupos; en la ficha de cada alumno, sus 16 pasos con una explicación de cada uno.</p>
+        <p>Si no recuerdas cómo se hace algo en SAO, abre <strong>Cómo se hace en SAO</strong> en el menú: están todos los pasos en orden y quién hace cada uno.</p>
       </>,
     },
     {

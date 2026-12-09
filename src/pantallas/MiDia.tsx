@@ -43,6 +43,7 @@ export default function MiDia() {
             ? <QuienEres profesores={profesores} />
             : <p className="text-sm text-slate-700">El fichero no tiene profesores en el reparto de tutorías. Mientras tanto, usa el <a className="font-semibold text-blue-700 underline" href="#/panel">panel del centro</a>.</p>}
         </section>
+        <p className="mt-4 max-w-2xl text-sm text-slate-600">¿Primera vez con la FE? En <a className="font-semibold text-blue-700 underline" href="#/sao">Cómo se hace en SAO</a> están todos los pasos en orden.</p>
       </>
     );
   }

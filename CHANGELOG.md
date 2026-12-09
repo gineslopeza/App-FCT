@@ -2,6 +2,23 @@
 
 ## [Sin publicar]
 
+### Versiones
+
+- Pantalla «Versiones y novedades»: la lista de versiones a un lado y lo que trae cada una al otro, con la que estás usando marcada. Se abre desde el pie del menú («Versión X: ver novedades») o desde Ajustes.
+- Después de cada actualización sale una vez «App FCT se ha actualizado a la versión X», con un botón para ver qué ha cambiado.
+- La web se actualiza sola: cuando se publica una versión nueva en GitHub Pages, las pestañas abiertas lo notan (al volver a ellas o cada cinco minutos) y se recargan a los diez segundos. Si estás escribiendo, tienes una ventana abierta o queda algo por guardar, espera a que termines.
+
+### Más sencilla
+
+- Menú ordenado en tres grupos: «Tu trabajo» (Mi día, Alumnado y Empresas), «Coordinación» (Panel del centro, Reparto de tutorías y Listados) y «Ayuda».
+- Panel del centro: lo que hay que resolver sale primero; el calendario y las cifras del curso, debajo.
+- Ajustes más corto: la versión y las actualizaciones pasan a «Versiones y novedades».
+
+### Cómo se hace en SAO
+
+- Pantalla nueva «Cómo se hace una FE en SAO», en el menú: los pasos en ITACA SAO-Gestió en orden (datos del alumno, empresa, usuarios y centro de trabajo, convenio, formación, periodos, las cuatro confirmaciones, seguimiento, cese o interrupción y cierre), con quién hace cada uno, dónde está en SAO y qué casilla de la app se marca. Cada paso dice en cuántos alumnos está hecho.
+- La explicación de cada paso en la ficha del alumno, «Mi día» y la guía de la primera vez enlazan con esta pantalla.
+
 ## [0.2.1] - 2026-12-01
 
 ### Empresas
