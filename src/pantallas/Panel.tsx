@@ -37,26 +37,6 @@ export default function Panel() {
         {prefs.yo ? <a className="font-semibold text-blue-700 underline" href="#/hoy">Ver solo lo tuyo en Mi día</a> : <a className="font-semibold text-blue-700 underline" href="#/hoy">Elige quién eres para ver solo lo tuyo</a>}
       </PageHeader>
 
-      <section className="card mb-6 overflow-hidden" aria-labelledby="t-curso">
-        <div className="grid divide-y divide-slate-200 lg:grid-cols-[1fr_20rem] lg:divide-x lg:divide-y-0">
-          <div className="p-5">
-            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="t-curso" className="h2 flex items-center gap-2"><CalendarDays size={18} className="text-blue-700" aria-hidden /> Las próximas diez semanas</h2>
-              <span className="text-xs text-slate-600">Pulsa una marca para ver el grupo</span>
-            </div>
-            <div className="hidden md:block"><Calendario cursos={datos.cursos} alumnos={als} hoy={hoy} /></div>
-            <div className="md:hidden"><ProximasFechas alumnos={als} hoy={hoy} /></div>
-          </div>
-          <div className="space-y-4 bg-slate-50 p-5">
-            <h2 className="h2">Cómo va el curso</h2>
-            <Medidor icono={Building2} texto="Con empresa" valor={conEmpresa} total={total} href="#/alumnado" />
-            <Medidor icono={UserCheck} texto="Con tutor de FE" valor={conTutor} total={total} href="#/reparto" />
-            <Medidor icono={FileSignature} texto="FE confirmada por las 4 partes" valor={confirmadas} total={total} href="#/alumnado" />
-            <p className="border-t border-slate-200 pt-3 text-xs text-slate-600"><Users size={13} className="mr-1 inline" aria-hidden />{total} alumnos en {datos.cursos.length} grupos</p>
-          </div>
-        </div>
-      </section>
-
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">
         <section className="card p-5" aria-labelledby="t-avisos">
@@ -108,6 +88,26 @@ export default function Panel() {
           </section>
         </div>
       </div>
+
+      <section className="card mt-6 overflow-hidden" aria-labelledby="t-curso">
+        <div className="grid divide-y divide-slate-200 lg:grid-cols-[1fr_20rem] lg:divide-x lg:divide-y-0">
+          <div className="p-5">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="t-curso" className="h2 flex items-center gap-2"><CalendarDays size={18} className="text-blue-700" aria-hidden /> Las próximas diez semanas</h2>
+              <span className="text-xs text-slate-600">Pulsa una marca para ver el grupo</span>
+            </div>
+            <div className="hidden md:block"><Calendario cursos={datos.cursos} alumnos={als} hoy={hoy} /></div>
+            <div className="md:hidden"><ProximasFechas alumnos={als} hoy={hoy} /></div>
+          </div>
+          <div className="space-y-4 bg-slate-50 p-5">
+            <h2 className="h2">Cómo va el curso</h2>
+            <Medidor icono={Building2} texto="Con empresa" valor={conEmpresa} total={total} href="#/alumnado" />
+            <Medidor icono={UserCheck} texto="Con tutor de FE" valor={conTutor} total={total} href="#/reparto" />
+            <Medidor icono={FileSignature} texto="FE confirmada por las 4 partes" valor={confirmadas} total={total} href="#/alumnado" />
+            <p className="border-t border-slate-200 pt-3 text-xs text-slate-600"><Users size={13} className="mr-1 inline" aria-hidden />{total} alumnos en {datos.cursos.length} grupos</p>
+          </div>
+        </div>
+      </section>
 
       <section className="mt-6" aria-labelledby="t-grupos">
         <h2 id="t-grupos" className="h2 mb-3 flex items-center gap-2"><GraduationCap size={18} className="text-blue-700" aria-hidden /> Grupos</h2>
@@ -240,7 +240,7 @@ function Embudo({ alumnos }: { alumnos: Alumno[] }) {
             </div>
             <Barra valor={f.hechos} total={n} etiqueta={f.titulo} tono={f.hechos === n && n ? 'ok' : undefined} alto="h-2.5" />
             {f.atasco && f.atasco.faltan > 0
-              ? <p className="mt-1.5 truncate text-xs text-slate-600" title={f.atasco.p.ayuda}>Lo que más falta: {f.atasco.p.label.charAt(0).toLowerCase() + f.atasco.p.label.slice(1)} ({f.atasco.faltan} {f.atasco.faltan === 1 ? 'alumno' : 'alumnos'})</p>
+              ? <p className="mt-1.5 truncate text-xs text-slate-600" title={f.atasco.p.ayuda}>Lo que más falta: {(/^.[a-záéíóúñ]/.test(f.atasco.p.label) ? f.atasco.p.label.charAt(0).toLowerCase() + f.atasco.p.label.slice(1) : f.atasco.p.label)} ({f.atasco.faltan} {f.atasco.faltan === 1 ? 'alumno' : 'alumnos'})</p>
               : <p className="mt-1.5 text-xs text-emerald-700">Fase completa</p>}
           </li>
         ))}
