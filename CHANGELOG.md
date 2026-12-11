@@ -2,6 +2,8 @@
 
 ## [Sin publicar]
 
+## [0.3.0] - 2026-12-11
+
 ### Versiones
 
 - Pantalla «Versiones y novedades»: la lista de versiones a un lado y lo que trae cada una al otro, con la que estás usando marcada. Se abre desde el pie del menú («Versión X: ver novedades») o desde Ajustes.
