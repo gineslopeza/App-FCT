@@ -57,11 +57,23 @@ jobs:
               if git rev-parse -q --verify "refs/tags/$t" >/dev/null; then TAG="$t"; break; fi
             done
           fi
+          # Esa versión ya se preparó en main pero sin etiqueta (una ejecución anterior se cortó): se etiqueta su commit y se compila
+          if [ -z "$TAG" ] && echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            C=$(git log --format=%H -1 --fixed-strings --grep="chore(release): v$VERSION" HEAD)
+            if [ -n "$C" ]; then
+              TAG="v$VERSION"
+              git tag -a "$TAG" -m "$TAG" "$C"
+              git push origin "refs/tags/$TAG"
+            fi
+          fi
           if [ -z "$TAG" ]; then
             # Versión nueva: se prepara en main y se crea la etiqueta vX.Y.Z
             node scripts/release.mjs "$VERSION"
-            git push origin HEAD:main --follow-tags
-            echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"; exit 0
+            NUEVA="v$(node -p "require('./package.json').version")"
+            # La etiqueta se sube aparte: si no, puede quedarse el commit de la versión en main sin etiqueta
+            git push origin HEAD:main
+            git push origin "refs/tags/$NUEVA"
+            echo "tag=$NUEVA" >> "$GITHUB_OUTPUT"; exit 0
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           V=$(git show "$TAG:package.json" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).version))")

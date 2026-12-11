@@ -2,6 +2,10 @@
 
 ## [Sin publicar]
 
+### Correcciones
+
+- Publicar desde Actions → Release → Run workflow con «patch», «minor» o «major» preparaba la versión en main pero no subía su etiqueta, y la compilación se paraba. Ahora la etiqueta se sube siempre, y si una ejecución anterior se cortó así, basta con volver a lanzarla con el número de versión (por ejemplo 0.3.0).
+
 ## [0.3.0] - 2026-12-11
 
 ### Versiones

@@ -26,5 +26,6 @@ writeFileSync('CHANGELOG.md', log.replace('## [Sin publicar]', `## [Sin publicar
 execSync('git add package.json src-tauri/Cargo.toml CHANGELOG.md', { stdio: 'inherit' });
 // (si la versión no cambia, el commit solo lleva el CHANGELOG)
 execSync(`git commit -m "chore(release): v${nueva}"`, { stdio: 'inherit' });
-execSync(`git tag v${nueva}`, { stdio: 'inherit' });
+// Etiqueta anotada: «git push --follow-tags» solo sube las anotadas (con una ligera, el commit subía y la etiqueta no)
+execSync(`git tag -a v${nueva} -m "v${nueva}"`, { stdio: 'inherit' });
 console.log(`\nVersión v${nueva} preparada. Para publicarla: git push --follow-tags y crea la release de v${nueva} en GitHub (o usa Actions → Release → Run workflow).`);
